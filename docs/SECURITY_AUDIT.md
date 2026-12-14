@@ -88,3 +88,6 @@ Se identificaron **5 vectores de riesgo potencial**, los cuales fueron remediado
 | **SEC-15** | **Medio** | API HTTP (`auth-routes.ts`, `scheduler-routes.ts`) | Ausencia de validación Zod y crecimiento sin límite de `loginAttempts` | ✅ Remediado |
 | **SEC-16** | **Bajo** | WebSockets & Descargas | Falta de validación `Origin` CSWSH y sanitización de `Content-Disposition` | ✅ Remediado |
 | **SEC-17** | **Bajo** | JWT & Electron | Validación estricta `alg === 'HS256'`, `sandbox: true` y `will-navigate` dinámico | ✅ Remediado |
+| **SEC-18** | **Medio** | Auth & SFTP | Registro de auditoría SQLite (`AuditLogRepository` + `/api/auth/audit-logs`) y rate-limiting SFTP | ✅ Implementado |
+
+**Verificación final de la segunda ronda:** `30/30` suites (`156/156` tests pasando), `tsc --noEmit` con `0` errores, `npm audit --omit=dev` en raíz con `0` vulnerabilidades.

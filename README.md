@@ -6,9 +6,9 @@
 ### *The Next-Generation Minecraft Server Orchestrator & Mission Control*
 **Un producto oficial de NebulaX Studio**
 
-[![Version](https://img.shields.io/badge/version-0.1.3--alpha-blueviolet.svg?style=for-the-badge)](https://github.com/DarkNebulaX28/Singularity/releases/tag/v0.1.3-alpha)
-[![Release](https://img.shields.io/github/v/release/DarkNebulaX28/Singularity?include_prereleases&style=for-the-badge&color=8b5cf6&label=Release)](https://github.com/DarkNebulaX28/Singularity/releases/tag/v0.1.3-alpha)
-[![Tests Passing](https://img.shields.io/badge/tests-152%20passing-10b981.svg?style=for-the-badge)](https://github.com/DarkNebulaX28/Singularity)
+[![Version](https://img.shields.io/badge/version-0.2.0--alpha-blueviolet.svg?style=for-the-badge)](https://github.com/DarkNebulaX28/Singularity/releases/tag/v0.2.0-alpha)
+[![Release](https://img.shields.io/github/v/release/DarkNebulaX28/Singularity?include_prereleases&style=for-the-badge&color=8b5cf6&label=Release)](https://github.com/DarkNebulaX28/Singularity/releases/tag/v0.2.0-alpha)
+[![Tests Passing](https://img.shields.io/badge/tests-156%20passing-10b981.svg?style=for-the-badge)](https://github.com/DarkNebulaX28/Singularity)
 [![Brand](https://img.shields.io/badge/Brand%20Kit-Master%20v2.0-00f0ff.svg?style=for-the-badge)](docs/BRAND_GUIDELINES.md)
 [![TypeScript](https://img.shields.io/badge/TypeScript-5.x-3178c6.svg?style=for-the-badge&logo=typescript&logoColor=white)](https://www.typescriptlang.org/)
 [![Node.js](https://img.shields.io/badge/Node.js-24+-339933.svg?style=for-the-badge&logo=node.js&logoColor=white)](https://nodejs.org/)
@@ -71,11 +71,11 @@ Administrar servidores de Minecraft ha estado fragmentado durante años:
 | Módulo | Descripción |
 |---|---|
 | 🚀 **Orquestador Multi-Instancia** | Control total e independiente de múltiples servidores simultáneos (Vanilla, Paper, Purpur, Fabric, Forge, NeoForge). |
-| 📦 **Catálogo de Contenido Prism** | Integración nativa con **Modrinth v2**, **PaperMC** y **CurseForge** con resolución automática de dependencias y actualización en 1 clic. |
-| 🩺 **Motor de Diagnóstico de Crashes** | Reconocimiento heurístico en logs de `UnsupportedClassVersionError`, `OutOfMemory`, mods de cliente en servidor y mundos corruptos. |
+| 📦 **Catálogo de Contenido Prism** | Integración nativa con **Modrinth v2**, **PaperMC** y **CurseForge** con resolución automática de dependencias `required` y verificación/actualización en 1 clic (`UpdateCheckerService`). |
+| 🩺 **Motor de Diagnóstico y Auto-Fix** | Reconocimiento heurístico en logs (`UnsupportedClassVersionError`, `OutOfMemory`, mods de cliente en servidor, puertos ocupados) con **auto-reparación en 1 clic** (`/api/servers/:id/auto-fix`). |
 | 💻 **Antigravity IDE / VS Code Bridge** | Botón local "Abrir en Antigravity IDE" y **Micro-servidor SFTP embebido** (puerto `2022`) para edición remota de configs con guardado en vivo. |
 | 🖥️ **Aplicación de Escritorio Nativa** | Shell Electron con bandeja del sistema (System Tray), alertas nativas del SO para caídas de servidor y selector multi-nodo (Local/VPS). |
-| 💾 **Backups & Restauración Segura** | Creación de copias `.tar.gz` en 1 clic, historial con comentarios, guard anti-corrupción y streaming de descarga. |
+| 💾 **Backups en Caliente & Retención** | Copias `.tar.gz` en 1 clic con congelación segura en vivo (`save-off` / `save-all flush` / `save-on`), retención automática (`SINGULARITY_MAX_BACKUPS`), validación anti Tar-Slip y streaming de descarga. |
 | 📂 **Explorador de Archivos Web** | Navegación segura en jaula anti path-traversal, editor de texto integrado con `Ctrl+S`, creación, borrado y descargas. |
 | ⏱️ **Programador de Tareas (Cron)** | Automatización de auto-backups, reinicios con aviso previo en chat a jugadores y comandos programados (`save-all`). |
 | ☕ **Java Runtime Manager** | Auto-detección de runtimes Java (8, 11, 17, 21, 25), validación de compatibilidad con versiones de Minecraft y banderas optimizadas (*Aikar's Flags*). |
@@ -83,7 +83,7 @@ Administrar servidores de Minecraft ha estado fragmentado durante años:
 | 👥 **Gestor de Jugadores con Skins** | Visualización en tiempo real de jugadores conectados con avatares 2D/3D (Minotar API) y comandos rápidos (OP, Kick, Ban, Whitelist). |
 | 🖥️ **Terminal VT100 en Tiempo Real** | Emulador ANSI completo vía `@xterm/xterm` y WebSockets bidireccionales con buffer circular y filtros inteligentes. |
 | ⚡ **Command Palette (`Ctrl+K`)** | Búsqueda global instantánea para alternar entre servidores, buscar mods y lanzar comandos con atajos de teclado. |
-| 🛡️ **Supervisión Concurrente Blindada** | Terminación en árbol (`tree-kill` en Windows / Process Groups en Linux) y timeout de 15s tras `/stop` para evitar procesos huérfanos. |
+| 🛡️ **Supervisión, Auditoría & Rendimiento** | Terminación en árbol (`tree-kill`), métricas en vivo vía WebSocket, **Audit Log en SQLite**, rate-limiting en HTTP/SFTP y dashboard con code-splitting (`React.lazy` + `manualChunks`). |
 
 ---
 
@@ -207,11 +207,11 @@ Al arrancar por primera vez, Singularity inicializa una cuenta de administrador 
 Singularity incluye ejecutables de escritorio nativos para Windows 10 y 11 x64 generados con `electron-builder`:
 
 ### Descargas Oficiales
-* 💿 **[Instalador Completo NSIS (Setup)](https://github.com/DarkNebulaX28/Singularity/releases/download/v0.1.1-alpha/Singularity-Setup-0.1.1-alpha.exe)**: `Singularity-Setup-0.1.1-alpha.exe` *(~90 MB)*
+* 💿 **[Instalador Completo NSIS (Setup)](https://github.com/DarkNebulaX28/Singularity/releases/download/v0.2.0-alpha/Singularity-Setup-0.2.0-alpha.exe)**: `Singularity-Setup-0.2.0-alpha.exe`
   * Asistente paso a paso para seleccionar ruta de instalación.
   * Accesos directos en el Escritorio y Menú Inicio.
   * Desinstalador limpio registrado en el Panel de Control de Windows.
-* 🚀 **[Ejecutable Portable](https://github.com/DarkNebulaX28/Singularity/releases/download/v0.1.1-alpha/Singularity-Portable-0.1.1-alpha.exe)**: `Singularity-Portable-0.1.1-alpha.exe` *(~82 MB)*
+* 🚀 **[Ejecutable Portable](https://github.com/DarkNebulaX28/Singularity/releases/download/v0.2.0-alpha/Singularity-Portable-0.2.0-alpha.exe)**: `Singularity-Portable-0.2.0-alpha.exe`
   * Ejecución directa sin instalación ni privilegios de administrador.
   * Ideal para llevar en pendrive o ejecutar en entornos aislados.
 
@@ -318,7 +318,7 @@ docker compose up -d --build
 
 ## 🧪 Pruebas y Control de Calidad
 
-Singularity aplica **Test-Driven Development (TDD)** con aislamiento riguroso de I/O y mocks de red. Actualmente cuenta con **152 pruebas unitarias y de integración pasando al 100%** a través de 29 suites en Vitest:
+Singularity aplica **Test-Driven Development (TDD)** con aislamiento riguroso de I/O y mocks de red. Actualmente cuenta con **156 pruebas unitarias y de integración pasando al 100%** a través de 30 suites en Vitest:
 
 ```bash
 # Ejecutar todas las pruebas unitarias

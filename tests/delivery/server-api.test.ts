@@ -46,7 +46,7 @@ describe('Delivery API (Fastify REST & WebSocket)', () => {
       const body = JSON.parse(res.payload);
       expect(body.status).toBe('ok');
       expect(body.service).toBe('singularity');
-      expect(body.version).toBe('0.1.3-alpha');
+      expect(body.version).toBe('0.2.0-alpha');
     });
   });
 
