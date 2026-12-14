@@ -231,7 +231,7 @@ export const ServerDetailPage: React.FC<ServerDetailPageProps> = ({
       if (typeof document === 'undefined' || !document.hidden) {
         fetchServerDetails();
       }
-    }, 5000);
+    }, 15000);
     const onVisibilityChange = () => {
       if (!document.hidden) {
         fetchServerDetails();
@@ -590,6 +590,16 @@ export const ServerDetailPage: React.FC<ServerDetailPageProps> = ({
                 onCrashDetected={(diag) => setActiveCrash(diag)}
                 onStatusChange={handleStatusChange}
                 onPlayerEvent={handlePlayerEvent}
+                onMetricsUpdate={(data) => {
+                  setMetrics({
+                    cpuPercent: data.cpuPercent,
+                    memoryBytes: data.memoryBytes,
+                    uptimeSeconds: data.uptimeSeconds
+                  });
+                  if (Array.isArray(data.players)) {
+                    setPlayers(data.players);
+                  }
+                }}
               />
             </div>
 

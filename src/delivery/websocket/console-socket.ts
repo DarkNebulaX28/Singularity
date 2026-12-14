@@ -134,8 +134,34 @@ export const consoleSocketPlugin: FastifyPluginAsync<ConsoleSocketOptions> = asy
       processRunner.on('status-change', onStatus);
       processRunner.on('status-changed', onStatus);
 
+      // Stream live CPU/RAM/uptime & player list every 3s while server is active
+      const metricsTimer = setInterval(async () => {
+        if (socket.readyState !== 1) return;
+        const liveState = processRunner.getState(instanceId);
+        if (!liveState || liveState.status === 'offline' || liveState.status === 'crashed') return;
+        try {
+          const metrics = await processRunner.getMetrics(instanceId);
+          const players = processRunner.getPlayers(instanceId);
+          if (metrics) {
+            sendJson({
+              type: 'metrics',
+              data: {
+                cpuPercent: metrics.cpuPercent,
+                memoryBytes: metrics.memoryBytes,
+                uptimeSeconds: metrics.uptimeSeconds,
+                players
+              }
+            });
+          }
+        } catch {
+          // Ignore transient pidusage errors
+        }
+      }, 3000);
+      metricsTimer.unref?.();
+
       // Clean up when socket disconnects
       socket.on('close', () => {
+        clearInterval(metricsTimer);
         processRunner.off('console-line', onLog);
         processRunner.off('log', onLog);
         processRunner.off('player-event', onPlayer);
