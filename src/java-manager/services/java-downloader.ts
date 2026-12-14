@@ -69,7 +69,7 @@ export async function downloadPortableJava(
   const extractTargetDir = path.join(dataJavaDir, `jdk-${majorVersion}`);
 
   // Fetch binary
-  const response = await fetch(downloadUrl);
+  const response = await fetch(downloadUrl, { signal: AbortSignal.timeout(120_000) });
   if (!response.ok || !response.body) {
     throw new Error(`Error al descargar Java ${majorVersion} desde Adoptium API (HTTP ${response.status})`);
   }

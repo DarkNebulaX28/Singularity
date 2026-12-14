@@ -226,8 +226,21 @@ export const ServerDetailPage: React.FC<ServerDetailPageProps> = ({
 
   useEffect(() => {
     fetchServerDetails();
-    const interval = setInterval(fetchServerDetails, 3000);
-    return () => clearInterval(interval);
+    const interval = setInterval(() => {
+      if (typeof document === 'undefined' || !document.hidden) {
+        fetchServerDetails();
+      }
+    }, 5000);
+    const onVisibilityChange = () => {
+      if (!document.hidden) {
+        fetchServerDetails();
+      }
+    };
+    document.addEventListener('visibilitychange', onVisibilityChange);
+    return () => {
+      clearInterval(interval);
+      document.removeEventListener('visibilitychange', onVisibilityChange);
+    };
   }, [fetchServerDetails]);
 
   if (isLoading || !server) {

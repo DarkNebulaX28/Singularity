@@ -249,7 +249,8 @@ export class MinecraftVersionsService {
         const matched = manifest.versions.find((v) => v.id === gameVersion);
         if (matched?.url) {
           const detailRes = await fetch(matched.url, {
-            headers: { 'User-Agent': 'NebulaX-Singularity/0.1.0' }
+            headers: { 'User-Agent': 'NebulaX-Singularity/0.1.3' },
+            signal: AbortSignal.timeout(10_000)
           });
           if (detailRes.ok) {
             const detail = (await detailRes.json()) as { downloads?: { server?: { url?: string } } };
@@ -267,7 +268,8 @@ export class MinecraftVersionsService {
       try {
         const url = `https://fill.papermc.io/v3/projects/paper/versions/${encodeURIComponent(gameVersion)}/builds`;
         const res = await fetch(url, {
-          headers: { 'User-Agent': 'NebulaX-Singularity/0.1.0' }
+          headers: { 'User-Agent': 'NebulaX-Singularity/0.1.3' },
+          signal: AbortSignal.timeout(10_000)
         });
         if (res.ok) {
           const builds = (await res.json()) as Array<{
@@ -298,7 +300,8 @@ export class MinecraftVersionsService {
         const url = `https://download.getbukkit.org/spigot/spigot-${encodeURIComponent(gameVersion)}.jar`;
         const res = await fetch(url, {
           method: 'HEAD',
-          headers: { 'User-Agent': 'NebulaX-Singularity/0.1.0' }
+          headers: { 'User-Agent': 'NebulaX-Singularity/0.1.3' },
+          signal: AbortSignal.timeout(10_000)
         });
         if (res.ok) {
           return url;
@@ -312,7 +315,8 @@ export class MinecraftVersionsService {
       try {
         const url = `https://meta.fabricmc.net/v2/versions/loader/${encodeURIComponent(gameVersion)}`;
         const res = await fetch(url, {
-          headers: { 'User-Agent': 'NebulaX-Singularity/0.1.0' }
+          headers: { 'User-Agent': 'NebulaX-Singularity/0.1.3' },
+          signal: AbortSignal.timeout(10_000)
         });
         if (res.ok) {
           const loaders = (await res.json()) as Array<{ loader?: { version?: string } }>;
@@ -330,7 +334,8 @@ export class MinecraftVersionsService {
       try {
         const url = `https://meta.quiltmc.org/v3/versions/loader/${encodeURIComponent(gameVersion)}`;
         const res = await fetch(url, {
-          headers: { 'User-Agent': 'NebulaX-Singularity/0.1.0' }
+          headers: { 'User-Agent': 'NebulaX-Singularity/0.1.3' },
+          signal: AbortSignal.timeout(10_000)
         });
         if (res.ok) {
           const loaders = (await res.json()) as Array<{ loader?: { version?: string } }>;
