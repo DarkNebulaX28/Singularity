@@ -11,4 +11,5 @@ export interface BackupEntry {
 export interface CreateBackupOptions {
   comment?: string;
   format?: 'tar.gz' | 'zip';
+  maxBackups?: number;
 }

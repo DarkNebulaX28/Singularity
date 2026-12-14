@@ -97,26 +97,48 @@ export class BackupService {
     const filename = `${safeServerName}_${timestamp}.tar.gz`;
     const targetFile = path.join(backupsDir, filename);
 
+    // Flush and freeze world saves if server is currently online
+    const isOnline = this.processRunner?.getState(serverId)?.status === 'online';
+    if (isOnline && this.processRunner) {
+      try {
+        this.processRunner.sendCommand(serverId, 'save-off');
+        this.processRunner.sendCommand(serverId, 'save-all flush');
+        await new Promise((r) => setTimeout(r, 400));
+      } catch {
+        // Non-fatal if stdin is temporarily unavailable
+      }
+    }
+
     // Execute tar compression
     // Exclude backups folder itself to avoid recursive inclusion
-    await new Promise<void>((resolve, reject) => {
-      const proc = spawn('tar', ['-czf', targetFile, '--exclude=backups', '.'], {
-        cwd: instanceDir,
-        stdio: 'ignore'
-      });
+    try {
+      await new Promise<void>((resolve, reject) => {
+        const proc = spawn('tar', ['-czf', targetFile, '--exclude=backups', '.'], {
+          cwd: instanceDir,
+          stdio: 'ignore'
+        });
 
-      proc.on('close', (code) => {
-        if (code === 0) {
-          resolve();
-        } else {
-          reject(new Error(`Fallo al empaquetar backup con código ${code}`));
+        proc.on('close', (code) => {
+          if (code === 0) {
+            resolve();
+          } else {
+            reject(new Error(`Fallo al empaquetar backup con código ${code}`));
+          }
+        });
+
+        proc.on('error', (err) => {
+          reject(new Error(`Error al invocar tar: ${err.message}`));
+        });
+      });
+    } finally {
+      if (isOnline && this.processRunner) {
+        try {
+          this.processRunner.sendCommand(serverId, 'save-on');
+        } catch {
+          // Ignore if server stopped during backup
         }
-      });
-
-      proc.on('error', (err) => {
-        reject(new Error(`Error al invocar tar: ${err.message}`));
-      });
-    });
+      }
+    }
 
     const stat = await fs.stat(targetFile);
     const entry: BackupEntry = {
@@ -132,6 +154,17 @@ export class BackupService {
     const manifest = await this.readManifest(serverId);
     manifest[id] = entry;
     await this.writeManifest(serverId, manifest);
+
+    // Apply automatic retention policy if configured
+    const envMax = parseInt(process.env['SINGULARITY_MAX_BACKUPS'] || '0', 10);
+    const maxBackups = options.maxBackups ?? (Number.isFinite(envMax) ? envMax : 0);
+    if (maxBackups > 0) {
+      const all = await this.listBackups(serverId);
+      const excess = all.slice(maxBackups);
+      for (const old of excess) {
+        await this.deleteBackup(serverId, old.id);
+      }
+    }
 
     return entry;
   }

@@ -75,4 +75,29 @@ describe('Backups Domain > BackupService', () => {
     list = await service.listBackups(instanceId);
     expect(list.length).toBe(0);
   });
+
+  it('should send save-off/save-all/save-on when server is online and enforce maxBackups retention', async () => {
+    const sentCommands: string[] = [];
+    const mockRunner = {
+      getState: () => ({ status: 'online' }),
+      sendCommand: (_id: string, cmd: string) => {
+        sentCommands.push(cmd);
+      }
+    } as any;
+
+    const liveService = new BackupService(lifecycle, mockRunner);
+    await liveService.createBackup(instanceId, { comment: 'b1', maxBackups: 2 });
+    await new Promise((r) => setTimeout(r, 20));
+    await liveService.createBackup(instanceId, { comment: 'b2', maxBackups: 2 });
+    await new Promise((r) => setTimeout(r, 20));
+    await liveService.createBackup(instanceId, { comment: 'b3', maxBackups: 2 });
+
+    expect(sentCommands).toContain('save-off');
+    expect(sentCommands).toContain('save-all flush');
+    expect(sentCommands).toContain('save-on');
+
+    const remaining = await liveService.listBackups(instanceId);
+    expect(remaining.length).toBe(2);
+    expect(remaining[0]?.comment).toBe('b3');
+  });
 });
