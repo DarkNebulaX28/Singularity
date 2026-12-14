@@ -353,17 +353,18 @@ export class ContentInstallerService {
           continue;
         }
 
-        let depVersion: {
+        type ModrinthVersionLookup = {
           id: string;
           project_id: string;
           version_number: string;
           files: Array<{ url: string; filename: string; primary?: boolean; hashes?: { sha1?: string; sha512?: string } }>;
-        } | null = null;
+        };
+        let depVersion: ModrinthVersionLookup | null = null;
 
         if (dep.version_id) {
           const depVerRes = await safeFetch(`https://api.modrinth.com/v2/version/${encodeURIComponent(dep.version_id)}`);
           if (depVerRes.ok && typeof (depVerRes as { json?: unknown }).json === 'function') {
-            depVersion = (await depVerRes.json()) as typeof depVersion;
+            depVersion = (await depVerRes.json()) as ModrinthVersionLookup;
           }
         } else if (depProjectId) {
           const loadersParam = serverLoader ? `?loaders=${encodeURIComponent(JSON.stringify([serverLoader]))}` : '';
@@ -371,28 +372,29 @@ export class ContentInstallerService {
             `https://api.modrinth.com/v2/project/${encodeURIComponent(depProjectId)}/version${loadersParam}`
           );
           if (depProjRes.ok && typeof (depProjRes as { json?: unknown }).json === 'function') {
-            const list = (await depProjRes.json()) as Array<NonNullable<typeof depVersion>>;
+            const list = (await depProjRes.json()) as ModrinthVersionLookup[];
             depVersion = list[0] ?? null;
           }
         }
 
-        if (!depVersion || visitedProjects.has(depVersion.project_id) || installedProjectIds.has(depVersion.project_id)) {
+        const resolvedDep = depVersion as ModrinthVersionLookup | null;
+        if (!resolvedDep || visitedProjects.has(resolvedDep.project_id) || installedProjectIds.has(resolvedDep.project_id)) {
           continue;
         }
 
         const file =
-          depVersion.files?.find((f) => f.primary) ??
-          depVersion.files?.[0];
+          resolvedDep.files?.find((f) => f.primary) ??
+          resolvedDep.files?.[0];
         if (!file?.url || !file?.filename) continue;
 
         await this.install(
           {
             instanceId: parentRequest.instanceId,
             providerId: 'modrinth',
-            projectId: depVersion.project_id,
+            projectId: resolvedDep.project_id,
             projectType: parentRequest.projectType,
-            versionId: depVersion.id,
-            versionNumber: depVersion.version_number,
+            versionId: resolvedDep.id,
+            versionNumber: resolvedDep.version_number,
             fileName: file.filename,
             downloadUrl: file.url,
             hashes: file.hashes
@@ -400,7 +402,7 @@ export class ContentInstallerService {
           visitedProjects,
           depth + 1
         );
-        installedProjectIds.add(depVersion.project_id);
+        installedProjectIds.add(resolvedDep.project_id);
       }
     } catch {
       // Non-fatal: dependency resolution should never break primary install when offline/mocked
