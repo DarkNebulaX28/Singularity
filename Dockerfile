@@ -47,12 +47,13 @@ ENV SINGULARITY_DB_PATH=/app/data/singularity.db
 
 WORKDIR /app
 
-# Install base utilities, procps, and Java 17
+# Install base utilities, procps, gosu, and Java 17
 RUN apt-get update && apt-get install -y --no-install-recommends \
     curl \
     ca-certificates \
     procps \
     gnupg \
+    gosu \
     tar \
     unzip \
     openjdk-17-jre-headless \
@@ -82,12 +83,15 @@ COPY --from=builder /build/package.json ./package.json
 COPY --from=builder /build/node_modules ./node_modules
 COPY --from=builder /build/dist ./dist
 
-# Create non-root user and persistent storage directories
-RUN groupadd -r singularity && useradd -r -g singularity -d /app -s /sbin/nologin singularity && \
-    mkdir -p /app/data/servers && \
+# Create non-root user, persistent storage directories, and entrypoint
+COPY scripts/docker-entrypoint.sh /usr/local/bin/docker-entrypoint.sh
+RUN sed -i 's/\r$//' /usr/local/bin/docker-entrypoint.sh && \
+    chmod +x /usr/local/bin/docker-entrypoint.sh && \
+    groupadd -r singularity && useradd -r -g singularity -d /app -s /sbin/nologin singularity && \
+    mkdir -p /app/data/servers /app/data/java && \
     chown -R singularity:singularity /app
 
-USER singularity
+ENTRYPOINT ["/usr/local/bin/docker-entrypoint.sh"]
 
 # Ports:
 # 3000: Web Dashboard & REST/WebSocket API
