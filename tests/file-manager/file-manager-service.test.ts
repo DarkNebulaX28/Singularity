@@ -144,4 +144,15 @@ describe('FileManager Domain > FileManagerService', () => {
     expect(bundle.some((f) => f.relativePath === 'config.yml')).toBe(true);
     expect(bundle.some((f) => f.relativePath === 'plugins/MyPlugin/plugin.yml')).toBe(true);
   });
+
+  it('should block Zip-Slip entries during extractZip', async () => {
+    const AdmZip = (await import('adm-zip')).default;
+    const zip = new AdmZip();
+    zip.addFile('evil.txt', Buffer.from('pwned'));
+    zip.getEntries()[0]!.entryName = '../../evil.txt';
+    const instanceDir = lifecycle.getInstanceDir(instanceId);
+    zip.writeZip(path.join(instanceDir, 'evil.zip'));
+
+    await expect(service.extractZip(instanceId, 'evil.zip')).rejects.toThrow(/Zip-Slip/);
+  });
 });

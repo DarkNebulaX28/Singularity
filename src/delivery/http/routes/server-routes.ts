@@ -1,5 +1,8 @@
 import path from 'node:path';
 import fs from 'node:fs';
+import { pipeline } from 'node:stream/promises';
+import { Readable } from 'node:stream';
+import type { ReadableStream as WebReadableStream } from 'node:stream/web';
 import type { FastifyPluginAsync } from 'fastify';
 import type { ServerLifecycleService } from '../../../servers/services/server-lifecycle.js';
 import type { ProcessRunner } from '../../../process-supervisor/services/process-runner.js';
@@ -152,8 +155,9 @@ export const serverRoutes: FastifyPluginAsync<ServerRoutesOptions> = async (fast
       if (request.body.javaPath && request.user?.role !== 'ADMIN') {
         const candidate = request.body.javaPath.trim();
         if (candidate !== 'java' && candidate !== 'java.exe') {
-          const inspected = fs.existsSync(candidate) ? await inspectJavaBinary(candidate) : null;
-          if (!inspected) {
+          const detected = await detectSystemRuntimes().catch(() => []);
+          const isKnownRuntime = detected.some((rt) => path.resolve(rt.path) === path.resolve(candidate));
+          if (!isKnownRuntime) {
             return reply.status(400).send({ error: 'Ruta de binario Java no válida o no autorizada' });
           }
         }
@@ -234,14 +238,16 @@ export const serverRoutes: FastifyPluginAsync<ServerRoutesOptions> = async (fast
       const jarPath = path.join(instanceDir, 'server.jar');
 
       // Auto-download server.jar if missing and loader supports direct resolution
-      if (!fs.existsSync(jarPath)) {
+      const hasJarInitially = await fs.promises.access(jarPath).then(() => true).catch(() => false);
+      if (!hasJarInitially) {
         const jarUrl = await minecraftVersionsService.resolveServerJarUrl(instance.gameVersion, instance.loader);
         if (jarUrl) {
           try {
-            const res = await fetch(jarUrl);
-            if (res.ok) {
-              const buffer = Buffer.from(await res.arrayBuffer());
-              await fs.promises.writeFile(jarPath, buffer);
+            const res = await fetch(jarUrl, { signal: AbortSignal.timeout(120_000) });
+            if (res.ok && res.body) {
+              const tempJar = `${jarPath}.tmp-${Date.now()}`;
+              await pipeline(Readable.fromWeb(res.body as WebReadableStream), fs.createWriteStream(tempJar));
+              await fs.promises.rename(tempJar, jarPath);
             }
           } catch {
             // ignore download error and fall through to check
@@ -249,7 +255,8 @@ export const serverRoutes: FastifyPluginAsync<ServerRoutesOptions> = async (fast
         }
       }
 
-      if (!fs.existsSync(jarPath)) {
+      const hasJarAfter = await fs.promises.access(jarPath).then(() => true).catch(() => false);
+      if (!hasJarAfter) {
         const errorMsg = `No se encontró el archivo server.jar para el servidor '${instance.name}'. Descárgalo desde el panel de control o sube tu jar mediante SFTP (:2022).`;
         return reply.status(400).send({
           error: errorMsg,
@@ -293,19 +300,21 @@ export const serverRoutes: FastifyPluginAsync<ServerRoutesOptions> = async (fast
 
       const instanceDir = serverLifecycle.getInstanceDir(instance.id);
       const jarPath = path.join(instanceDir, 'server.jar');
-      const res = await fetch(jarUrl);
-      if (!res.ok) {
+      const res = await fetch(jarUrl, { signal: AbortSignal.timeout(120_000) });
+      if (!res.ok || !res.body) {
         return reply.status(502).send({
           error: `Fallo al descargar server.jar desde el repositorio remoto (HTTP ${res.status})`
         });
       }
 
-      const buffer = Buffer.from(await res.arrayBuffer());
-      await fs.promises.writeFile(jarPath, buffer);
+      const tempJar = `${jarPath}.tmp-${Date.now()}`;
+      await pipeline(Readable.fromWeb(res.body as WebReadableStream), fs.createWriteStream(tempJar));
+      await fs.promises.rename(tempJar, jarPath);
+      const jarStat = await fs.promises.stat(jarPath);
 
       return reply.status(200).send({
         success: true,
-        message: `server.jar descargado correctamente para ${instance.loader} ${instance.gameVersion} (${(buffer.length / (1024 * 1024)).toFixed(1)} MB)`
+        message: `server.jar descargado correctamente para ${instance.loader} ${instance.gameVersion} (${(jarStat.size / (1024 * 1024)).toFixed(1)} MB)`
       });
     } catch (err: unknown) {
       const message = err instanceof Error ? err.message : 'Error al descargar jar';
@@ -320,11 +329,24 @@ export const serverRoutes: FastifyPluginAsync<ServerRoutesOptions> = async (fast
     return reply.status(200).send(ides);
   });
 
-  // Open server instance directory in host IDE (ADMIN, OPERATOR)
+  // Open server instance directory in host IDE (ADMIN, OPERATOR — loopback only)
   fastify.post<{
     Params: { id: string };
     Body?: { ide?: 'antigravity' | 'vscode' | 'cursor' | 'explorer'; filePath?: string };
   }>('/:id/open-ide', { preHandler: [requireRole(['ADMIN', 'OPERATOR'])] }, async (request, reply) => {
+    const remoteIp = request.ip || '';
+    const isLoopback =
+      remoteIp === '127.0.0.1' ||
+      remoteIp === '::1' ||
+      remoteIp === '::ffff:127.0.0.1';
+    if (!isLoopback) {
+      return reply.status(403).send({
+        success: false,
+        ideUsed: 'none',
+        error: 'La apertura directa de IDE local solo está permitida desde el equipo anfitrión (localhost).'
+      });
+    }
+
     const instance = await serverLifecycle.getInstance(request.params.id);
     if (!instance) {
       return reply.status(404).send({ error: 'Servidor no encontrado' });
@@ -380,7 +402,8 @@ export const serverRoutes: FastifyPluginAsync<ServerRoutesOptions> = async (fast
       const instanceDir = serverLifecycle.getInstanceDir(instance.id);
       const jarPath = path.join(instanceDir, 'server.jar');
 
-      if (!fs.existsSync(jarPath)) {
+      const hasJar = await fs.promises.access(jarPath).then(() => true).catch(() => false);
+      if (!hasJar) {
         const errorMsg = `No se encontró el archivo server.jar para el servidor '${instance.name}'.`;
         return reply.status(400).send({
           error: errorMsg,
@@ -563,7 +586,8 @@ export const serverRoutes: FastifyPluginAsync<ServerRoutesOptions> = async (fast
       }
 
       const fullPath = backupService.getBackupFilePath(request.params.id, backup.filename);
-      reply.header('Content-Disposition', `attachment; filename="${backup.filename}"`);
+      const safeDownloadName = path.basename(backup.filename).replace(/["\r\n;\\]/g, '_');
+      reply.header('Content-Disposition', `attachment; filename="${safeDownloadName}"`);
       reply.header('Content-Type', 'application/gzip');
       const stream = fs.createReadStream(fullPath);
       return reply.send(stream);
@@ -688,7 +712,7 @@ export const serverRoutes: FastifyPluginAsync<ServerRoutesOptions> = async (fast
     }
     try {
       const fullPath = fileManagerService.resolveSafePath(request.params.id, request.query.path);
-      const filename = path.basename(fullPath);
+      const filename = path.basename(fullPath).replace(/["\r\n;\\]/g, '_');
       reply.header('Content-Disposition', `attachment; filename="${filename}"`);
       reply.header('Content-Type', 'application/octet-stream');
       const stream = fs.createReadStream(fullPath);

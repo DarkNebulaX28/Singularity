@@ -1,8 +1,11 @@
 import path from 'node:path';
 import fs from 'node:fs/promises';
 import { existsSync, createReadStream } from 'node:fs';
-import { spawn } from 'node:child_process';
+import { spawn, execFile } from 'node:child_process';
+import { promisify } from 'node:util';
 import { randomUUID } from 'node:crypto';
+
+const execFileAsync = promisify(execFile);
 import type { BackupEntry, CreateBackupOptions } from '../models/backup-entry.js';
 import type { ServerLifecycleService } from '../../servers/services/server-lifecycle.js';
 import type { ProcessRunner } from '../../process-supervisor/services/process-runner.js';
@@ -155,6 +158,20 @@ export class BackupService {
       throw new Error(`Archivo físico de backup '${backup.filename}' no existe en disco.`);
     }
 
+    // Inspect tar entries to block Tar-Slip (.. / absolute paths) and symlinks/hardlinks
+    const { stdout: listOut } = await execFileAsync('tar', ['-tvzf', backupFile]);
+    for (const line of listOut.split(/\r?\n/)) {
+      const trimmed = line.trim();
+      if (!trimmed) continue;
+      if (trimmed.startsWith('l') || trimmed.startsWith('h')) {
+        throw new Error('Backup bloqueado por seguridad: contiene enlaces simbólicos o duros no permitidos.');
+      }
+      const entryPath = trimmed.split(/\s+/).slice(5).join(' ');
+      if (entryPath.startsWith('/') || /^[a-zA-Z]:/.test(entryPath) || entryPath.split(/[\\/]/).includes('..')) {
+        throw new Error(`Backup bloqueado por seguridad (Tar-Slip detectado): ${entryPath}`);
+      }
+    }
+
     // Extract archive over instanceDir
     await new Promise<void>((resolve, reject) => {
       const proc = spawn('tar', ['-xzf', backupFile, '-C', instanceDir], {
@@ -201,8 +218,15 @@ export class BackupService {
   }
 
   getBackupFilePath(serverId: string, backupId: string): string {
-    const backupsDir = this.getBackupsDir(serverId);
-    // Find matching filename or backupId
-    return path.join(backupsDir, backupId);
+    const backupsDir = path.resolve(this.getBackupsDir(serverId));
+    const safeName = path.basename(backupId).replace(/\0/g, '');
+    if (!safeName || safeName === '.' || safeName === '..') {
+      throw new Error(`Identificador de backup inválido: ${backupId}`);
+    }
+    const resolved = path.resolve(backupsDir, safeName);
+    if (!resolved.startsWith(backupsDir + path.sep)) {
+      throw new Error('Acceso denegado: ruta de backup fuera del directorio permitido.');
+    }
+    return resolved;
   }
 }

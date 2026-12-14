@@ -23,9 +23,9 @@ services:
       - HOST=0.0.0.0
       - SINGULARITY_SFTP_PORT=2022
       - SINGULARITY_SFTP_HOST=0.0.0.0
-      - SINGULARITY_ADMIN_USER=admin
-      - SINGULARITY_ADMIN_PASSWORD=singularity
-      - SINGULARITY_JWT_SECRET=singularity_production_jwt_secret_change_me_987654321
+      - SINGULARITY_ADMIN_USER=${SINGULARITY_ADMIN_USER:-admin}
+      - SINGULARITY_ADMIN_PASSWORD=${SINGULARITY_ADMIN_PASSWORD:-singularity}
+      - SINGULARITY_JWT_SECRET=${SINGULARITY_JWT_SECRET:-}
       - SINGULARITY_SERVERS_DIR=/app/data/servers
       - SINGULARITY_DB_PATH=/app/data/singularity.db
       # Optional: CurseForge API key injected from Coolify / .env (forwarded directly without Compose string interpolation)

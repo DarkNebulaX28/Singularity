@@ -25,7 +25,7 @@ const DEFAULT_PROFILES: ServerConnectionProfile[] = [
     name: 'NebulaX Cloud VPS',
     type: 'remote',
     url: 'https://singularity.nebulaxstudio.top',
-    sftpHost: '157.137.223.54',
+    sftpHost: process.env['SINGULARITY_DEFAULT_SFTP_HOST'] || 'singularity.nebulaxstudio.top',
     sftpPort: 2022,
     isDefault: true
   },

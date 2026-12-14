@@ -88,6 +88,10 @@ describe('Auth & Identity Domain', () => {
 
       // Different secret
       expect(() => verifyJwt(token, 'attacker-secret')).toThrow('Firma de token inválida');
+
+      // Unsupported algorithm (alg: none)
+      const noneHeader = Buffer.from(JSON.stringify({ alg: 'none', typ: 'JWT' })).toString('base64url');
+      expect(() => verifyJwt(`${noneHeader}.${body}.${signature}`, JWT_SECRET)).toThrow('Algoritmo JWT no soportado');
     });
   });
 

@@ -26,7 +26,34 @@ export const consoleSocketPlugin: FastifyPluginAsync<ConsoleSocketOptions> = asy
     return payload;
   };
 
+  const allowedCorsOrigins = (process.env['SINGULARITY_CORS_ORIGIN'] || '')
+    .split(',')
+    .map((o) => o.trim())
+    .filter(Boolean);
+
+  const isAllowedOrigin = (request: any): boolean => {
+    const origin = request.headers?.origin;
+    if (!origin) return true;
+    try {
+      const parsed = new URL(origin);
+      if (parsed.hostname === 'localhost' || parsed.hostname === '127.0.0.1') {
+        return true;
+      }
+      if (request.headers?.host && parsed.host === request.headers.host) {
+        return true;
+      }
+      return allowedCorsOrigins.includes(origin);
+    } catch {
+      return false;
+    }
+  };
+
   const handleSocketConnection = (socket: WebSocket, request: any) => {
+    if (!isAllowedOrigin(request)) {
+      socket.close(1008, 'Forbidden Origin');
+      return;
+    }
+
     const instanceId = request.params?.id;
     let authenticatedUser: AuthTokenPayload | null = null;
 
@@ -158,6 +185,10 @@ export const consoleSocketPlugin: FastifyPluginAsync<ConsoleSocketOptions> = asy
 
         // Handle commands (Only ADMIN and OPERATOR)
         if (msg.type === 'command' && typeof msg.command === 'string') {
+          if (msg.command.length > 4096) {
+            sendJson({ type: 'error', message: 'El comando excede la longitud máxima permitida (4096 caracteres).' });
+            return;
+          }
           if (authenticatedUser.role !== 'ADMIN' && authenticatedUser.role !== 'OPERATOR') {
             sendJson({
               type: 'error',

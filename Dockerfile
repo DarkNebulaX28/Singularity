@@ -7,7 +7,7 @@
 # ------------------------------------------
 # Stage 1: Builder
 # ------------------------------------------
-FROM node:22-bookworm-slim AS builder
+FROM node:24-bookworm-slim AS builder
 
 WORKDIR /build
 
@@ -68,8 +68,8 @@ RUN mkdir -p /etc/apt/keyrings && \
     temurin-8-jre \
     && rm -rf /var/lib/apt/lists/*
 
-# Install Node.js 22 LTS
-RUN curl -fsSL https://deb.nodesource.com/setup_22.x | bash - && \
+# Install Node.js 24 LTS
+RUN curl -fsSL https://deb.nodesource.com/setup_24.x | bash - && \
     apt-get install -y --no-install-recommends nodejs && \
     rm -rf /var/lib/apt/lists/*
 
@@ -82,8 +82,12 @@ COPY --from=builder /build/package.json ./package.json
 COPY --from=builder /build/node_modules ./node_modules
 COPY --from=builder /build/dist ./dist
 
-# Create persistent storage directories
-RUN mkdir -p /app/data/servers && chmod -R 777 /app/data
+# Create non-root user and persistent storage directories
+RUN groupadd -r singularity && useradd -r -g singularity -d /app -s /sbin/nologin singularity && \
+    mkdir -p /app/data/servers && \
+    chown -R singularity:singularity /app
+
+USER singularity
 
 # Ports:
 # 3000: Web Dashboard & REST/WebSocket API

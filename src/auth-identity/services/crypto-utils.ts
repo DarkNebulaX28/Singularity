@@ -92,6 +92,11 @@ export function verifyJwt(token: string, secret: string): AuthTokenPayload {
     throw new Error('Segmentos del token JWT vacíos');
   }
 
+  const header = JSON.parse(base64UrlDecode(encodedHeader)) as { alg?: string; typ?: string };
+  if (!header || header.alg !== 'HS256') {
+    throw new Error('Algoritmo JWT no soportado o inválido');
+  }
+
   const expectedSignature = createHmac('sha256', secret)
     .update(`${encodedHeader}.${encodedPayload}`)
     .digest();

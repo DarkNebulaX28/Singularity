@@ -1,6 +1,6 @@
 import path from 'node:path';
 import fs from 'node:fs/promises';
-import { existsSync, createWriteStream } from 'node:fs';
+import { existsSync, createWriteStream, realpathSync } from 'node:fs';
 import { pipeline } from 'node:stream/promises';
 import type { Readable } from 'node:stream';
 import AdmZip from 'adm-zip';
@@ -16,6 +16,26 @@ const IGNORED_SYNC_DIRS = new Set([
   'world', 'world_nether', 'world_the_end', 'libraries', 'versions',
   'cache', 'logs', 'crash-reports', 'backups', '.git', '.vscode', 'node_modules'
 ]);
+
+const MAX_ZIP_ENTRIES = 5_000;
+const MAX_UNCOMPRESSED_BYTES = 512 * 1024 * 1024;
+
+function assertRealPathInside(baseDir: string, candidatePath: string): void {
+  if (!existsSync(baseDir)) return;
+  const realBase = realpathSync(baseDir);
+  let probe = candidatePath;
+  while (!existsSync(probe)) {
+    const parent = path.dirname(probe);
+    if (parent === probe) break;
+    probe = parent;
+  }
+  if (existsSync(probe)) {
+    const realProbe = realpathSync(probe);
+    if (realProbe !== realBase && !realProbe.startsWith(realBase + path.sep)) {
+      throw new Error('Acceso denegado: Enlace simbólico fuera del directorio del servidor.');
+    }
+  }
+}
 
 export class FileManagerService {
   constructor(private readonly serverLifecycle: ServerLifecycleService) {}
@@ -41,6 +61,8 @@ export class FileManagerService {
     if (!isExact && !isInside) {
       throw new Error('Acceso denegado: Intento de escape del directorio del servidor.');
     }
+
+    assertRealPathInside(instanceDir, resolved);
 
     return resolved;
   }
@@ -241,7 +263,7 @@ export class FileManagerService {
     }
 
     await fs.mkdir(path.dirname(outputFullPath), { recursive: true });
-    zip.writeZip(outputFullPath);
+    await fs.writeFile(outputFullPath, zip.toBuffer());
 
     const outStat = await fs.stat(outputFullPath);
     return {
@@ -265,11 +287,21 @@ export class FileManagerService {
 
     const zip = new AdmZip(zipFullPath);
     const entries = zip.getEntries();
+    if (entries.length > MAX_ZIP_ENTRIES) {
+      throw new Error(`Archivo ZIP bloqueado por seguridad: supera el máximo de ${MAX_ZIP_ENTRIES} entradas.`);
+    }
+
     let extractedCount = 0;
+    let totalUncompressedBytes = 0;
 
     for (const entry of entries) {
       const entryName = entry.entryName.replace(/\\/g, '/');
       if (!entryName || entryName.includes('\0')) continue;
+
+      const unixMode = (entry.header.attr >>> 16) & 0o170000;
+      if (unixMode === 0o120000) {
+        throw new Error(`Archivo ZIP bloqueado por seguridad (symlink no permitido): ${entryName}`);
+      }
 
       // Prevent Zip-Slip path traversal by resolving relative to destBaseDir and checking jail
       const candidateFullPath = path.resolve(destBaseDir, entryName);
@@ -279,12 +311,20 @@ export class FileManagerService {
       if (!isExact && !isInside) {
         throw new Error(`Archivo ZIP bloqueado por seguridad (Zip-Slip detectado): ${entryName}`);
       }
+      assertRealPathInside(destBaseDir, candidateFullPath);
 
       if (entry.isDirectory) {
         await fs.mkdir(candidateFullPath, { recursive: true });
       } else {
+        totalUncompressedBytes += entry.header.size || 0;
+        if (totalUncompressedBytes > MAX_UNCOMPRESSED_BYTES) {
+          throw new Error('Archivo ZIP bloqueado por seguridad: tamaño descomprimido excede el límite permitido (512 MB).');
+        }
         await fs.mkdir(path.dirname(candidateFullPath), { recursive: true });
         const data = entry.getData();
+        if (data.length > MAX_UNCOMPRESSED_BYTES) {
+          throw new Error('Archivo ZIP bloqueado por seguridad: entrada excede el límite permitido.');
+        }
         await fs.writeFile(candidateFullPath, data);
         extractedCount++;
       }

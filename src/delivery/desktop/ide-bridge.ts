@@ -144,7 +144,7 @@ export class IdeBridge {
     serverIdOrName: string,
     options?: RemoteWorkspaceOptions
   ): void {
-    const sftpHost = options?.sftpHost || '157.137.223.54';
+    const sftpHost = options?.sftpHost || process.env['SINGULARITY_SFTP_HOST'] || '127.0.0.1';
     const sftpPort = options?.sftpPort || 2022;
     const username = options?.username || 'admin';
     const serverName = options?.serverName || serverIdOrName;
@@ -411,6 +411,11 @@ Este servidor de Minecraft está alojado y corriendo en tu VPS en la nube:
   }
 
   private async spawnIdeProcess(command: string, args: string[]): Promise<boolean> {
+    const ALLOWED_COMMANDS = new Set(['antigravity-ide', 'antigravity', 'agy', 'code', 'cursor']);
+    if (!ALLOWED_COMMANDS.has(command)) {
+      return false;
+    }
+
     return new Promise((resolve) => {
       try {
         const isWindows = process.platform === 'win32';

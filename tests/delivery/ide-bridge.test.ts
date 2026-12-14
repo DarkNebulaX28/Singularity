@@ -52,7 +52,7 @@ describe('Electron Desktop Delivery > IdeBridge', () => {
     const instanceDir = path.join(customDir, 'srv_remote_test');
     bridge.provisionRemoteWorkspace(instanceDir, 'srv_remote_test', {
       isRemote: true,
-      sftpHost: '157.137.223.54',
+      sftpHost: 'sftp.example.com',
       sftpPort: 2022,
       username: 'admin',
       serverName: 'Survival VPS'
@@ -65,7 +65,7 @@ describe('Electron Desktop Delivery > IdeBridge', () => {
     expect(fs.existsSync(infoPath)).toBe(true);
 
     const parsed = JSON.parse(fs.readFileSync(sftpPath, 'utf8'));
-    expect(parsed.host).toBe('157.137.223.54');
+    expect(parsed.host).toBe('sftp.example.com');
     expect(parsed.port).toBe(2022);
     expect(parsed.remotePath).toBe('/srv_remote_test');
     expect(parsed.uploadOnSave).toBe(true);

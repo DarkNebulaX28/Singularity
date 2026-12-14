@@ -234,8 +234,9 @@ export class SftpSessionHandler {
       }
 
       try {
-        const buf = Buffer.alloc(length);
-        const { bytesRead } = await item.handle.read(buf, 0, length, offset);
+        const safeLength = Math.max(0, Math.min(Number(length) || 0, 256 * 1024));
+        const buf = Buffer.alloc(safeLength);
+        const { bytesRead } = await item.handle.read(buf, 0, safeLength, offset);
         if (bytesRead === 0) {
           sftpStream.status(reqid, STATUS_CODE.EOF);
         } else {
@@ -375,6 +376,11 @@ export class SftpSessionHandler {
     // SETSTAT
     sftpStream.on('SETSTAT', (reqid: number) => {
       sftpStream.status(reqid, STATUS_CODE.OK);
+    });
+
+    // Block SYMLINK creation to prevent chroot escapes
+    sftpStream.on('SYMLINK', (reqid: number) => {
+      sftpStream.status(reqid, STATUS_CODE.PERMISSION_DENIED);
     });
 
     // Clean up all handles on stream close
