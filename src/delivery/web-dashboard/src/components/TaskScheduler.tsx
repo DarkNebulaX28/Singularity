@@ -1,5 +1,6 @@
 import React, { useState, useEffect, useCallback } from 'react';
 import { useDialog } from '../context/DialogContext.js';
+import { Button, ModalShell, SegmentedControl } from './ui/index.js';
 import {
   Clock,
   Play,
@@ -15,7 +16,8 @@ import {
   ToggleRight,
   Calendar,
   X,
-  Zap
+  Zap,
+  Check
 } from 'lucide-react';
 
 interface ScheduledTask {
@@ -264,56 +266,58 @@ export const TaskScheduler: React.FC<TaskSchedulerProps> = ({ serverId }) => {
   };
 
   return (
-    <div className="h-full flex flex-col bg-nebula-900 rounded-2xl border border-nebula-800 p-5 overflow-y-auto space-y-4 shadow-md">
+    <div className="h-full flex flex-col eh-surface rounded-2xl p-5 overflow-y-auto space-y-4">
       {/* Header bar */}
-      <div className="flex flex-wrap items-center justify-between gap-4 pb-4 border-b border-nebula-800 shrink-0">
+      <div className="flex flex-wrap items-center justify-between gap-4 pb-4 border-b border-white/[0.06] shrink-0">
         <div className="flex items-center gap-3">
-          <div className="p-2.5 rounded-xl bg-nebula-800/80 border border-nebula-700/60 text-nebula-cyber">
-            <Clock className="w-5 h-5" />
+          <div className="p-2.5 rounded-xl bg-white/[0.04] border border-white/[0.08] text-cyan-400">
+            <Clock className="w-4 h-4" />
           </div>
           <div>
-            <h2 className="text-sm font-bold text-slate-100 flex items-center gap-2">
-              <span>Programador de Tareas (Cron & Scheduler)</span>
-              <span className="text-[11px] font-mono tabular-nums px-2 py-0.5 rounded-full bg-nebula-800 text-nebula-accent border border-nebula-700 font-normal">
-                {tasks.length} {tasks.length === 1 ? 'activa' : 'tareas'}
+            <h2 className="text-sm font-semibold text-white flex items-center gap-2">
+              <span>Programador de Tareas (Cron)</span>
+              <span className="text-[11px] font-mono tabular-nums px-2 py-0.5 rounded-full bg-white/[0.05] text-emerald-300 border border-white/[0.08]">
+                {tasks.length} {tasks.length === 1 ? 'tarea' : 'tareas'}
               </span>
             </h2>
             <p className="text-xs text-slate-400 mt-0.5">
-              Automatiza copias de seguridad periódicas, reinicios nocturnos y comandos de consola en segundo plano.
+              Automatiza copias de seguridad periódicas, reinicios nocturnos y comandos de consola.
             </p>
           </div>
         </div>
 
         <div className="flex items-center gap-2">
-          <button
-            type="button"
+          <Button
+            variant="ghost"
+            size="sm"
             onClick={fetchTasks}
             disabled={isLoading}
-            className="p-2 rounded-lg bg-nebula-950 hover:bg-nebula-850 text-slate-300 border border-nebula-800 transition-colors disabled:opacity-50"
             title="Refrescar lista"
+            aria-label="Refrescar tareas"
           >
-            <RefreshCw className={`w-4 h-4 ${isLoading ? 'animate-spin text-nebula-cyber' : ''}`} />
-          </button>
-          <button
-            type="button"
+            <RefreshCw className={`w-4 h-4 ${isLoading ? 'animate-spin text-cyan-400' : ''}`} />
+          </Button>
+          <Button
+            variant="primary"
+            size="sm"
+            leftIcon={<Plus className="w-4 h-4" />}
             onClick={() => setIsModalOpen(true)}
-            className="px-3.5 py-2 rounded-xl bg-nebula-accent hover:bg-emerald-400 active:scale-[0.98] text-slate-950 font-bold text-xs flex items-center gap-1.5 shadow-lg shadow-nebula-accent/20 transition-all"
           >
-            <Plus className="w-4 h-4" />
-            <span>Nueva Tarea Programada</span>
-          </button>
+            Nueva Tarea
+          </Button>
         </div>
       </div>
 
-      {/* 1-Click Tactical Automation Templates Bar */}
-      <div className="p-3 rounded-xl bg-nebula-950/90 border border-nebula-850 flex flex-wrap items-center justify-between gap-2 text-xs shrink-0">
-        <span className="text-[11px] font-mono text-slate-400 font-semibold flex items-center gap-1.5">
-          <Zap className="w-3.5 h-3.5 text-nebula-accent" />
-          <span>Plantillas Automatizadas 1-Clic:</span>
+      {/* 1-Click Automation Templates Bar */}
+      <div className="p-3 rounded-xl eh-recessed flex flex-wrap items-center justify-between gap-2 text-xs shrink-0">
+        <span className="text-[11px] font-mono text-slate-400 font-medium flex items-center gap-1.5">
+          <Zap className="w-3.5 h-3.5 text-emerald-400" />
+          <span>Plantillas 1-Clic:</span>
         </span>
         <div className="flex flex-wrap items-center gap-2">
-          <button
-            type="button"
+          <Button
+            variant="secondary"
+            size="xs"
             disabled={isSaving}
             onClick={() =>
               handleQuickTemplate({
@@ -324,13 +328,13 @@ export const TaskScheduler: React.FC<TaskSchedulerProps> = ({ serverId }) => {
                 payload: { backupComment: 'Auto-Backup programado (6h)' }
               })
             }
-            className="px-2.5 py-1 rounded-lg bg-blue-500/10 hover:bg-blue-500/20 text-blue-300 border border-blue-500/30 font-mono text-[11px] transition-all active:scale-[0.98]"
           >
-            + 🛡️ Auto-Backup (Cada 6h)
-          </button>
+            + Auto-Backup (6h)
+          </Button>
 
-          <button
-            type="button"
+          <Button
+            variant="secondary"
+            size="xs"
             disabled={isSaving}
             onClick={() =>
               handleQuickTemplate({
@@ -340,13 +344,13 @@ export const TaskScheduler: React.FC<TaskSchedulerProps> = ({ serverId }) => {
                 timeOfDay: '04:00'
               })
             }
-            className="px-2.5 py-1 rounded-lg bg-amber-500/10 hover:bg-amber-500/20 text-amber-300 border border-amber-500/30 font-mono text-[11px] transition-all active:scale-[0.98]"
           >
-            + 🔄 Reinicio Diario (04:00 AM)
-          </button>
+            + Reinicio (04:00 AM)
+          </Button>
 
-          <button
-            type="button"
+          <Button
+            variant="secondary"
+            size="xs"
             disabled={isSaving}
             onClick={() =>
               handleQuickTemplate({
@@ -357,28 +361,27 @@ export const TaskScheduler: React.FC<TaskSchedulerProps> = ({ serverId }) => {
                 payload: { command: 'save-all' }
               })
             }
-            className="px-2.5 py-1 rounded-lg bg-nebula-cyber/10 hover:bg-nebula-cyber/20 text-nebula-cyber border border-nebula-cyber/30 font-mono text-[11px] transition-all active:scale-[0.98]"
           >
-            + 💾 Save-All (Cada 30m)
-          </button>
+            + Save-All (30m)
+          </Button>
         </div>
       </div>
 
       {/* Messages */}
       {errorMsg && (
-        <div className="p-3 rounded-lg bg-rose-950/60 border border-rose-500/40 text-rose-200 text-xs flex items-center justify-between">
+        <div className="p-3 rounded-xl bg-rose-500/10 border border-rose-500/25 text-rose-200 text-xs flex items-center justify-between animate-login-alert">
           <div className="flex items-center gap-2">
             <AlertCircle className="w-4 h-4 text-rose-400 shrink-0" />
             <span>{errorMsg}</span>
           </div>
-          <button onClick={() => setErrorMsg(null)} className="p-1 hover:bg-rose-900/50 rounded">
+          <button type="button" onClick={() => setErrorMsg(null)} className="p-1 hover:bg-white/[0.08] rounded-lg cursor-pointer">
             <X className="w-3.5 h-3.5" />
           </button>
         </div>
       )}
 
       {successMsg && (
-        <div className="p-3 rounded-lg bg-emerald-950/60 border border-emerald-500/40 text-emerald-200 text-xs flex items-center gap-2">
+        <div className="p-3 rounded-xl bg-emerald-500/10 border border-emerald-400/25 text-emerald-200 text-xs flex items-center gap-2 animate-login-alert">
           <CheckCircle2 className="w-4 h-4 text-emerald-400 shrink-0" />
           <span>{successMsg}</span>
         </div>
@@ -388,26 +391,26 @@ export const TaskScheduler: React.FC<TaskSchedulerProps> = ({ serverId }) => {
       <div className="flex-1 min-h-0">
         {isLoading && tasks.length === 0 ? (
           <div className="h-64 flex flex-col items-center justify-center text-slate-400 gap-3">
-            <div className="w-6 h-6 border-2 border-nebula-accent border-t-transparent rounded-full animate-spin" />
+            <div className="w-6 h-6 border-2 border-emerald-400 border-t-transparent rounded-full animate-spin" />
             <span className="text-xs font-mono">Cargando tareas programadas...</span>
           </div>
         ) : tasks.length === 0 ? (
-          <div className="h-64 flex flex-col items-center justify-center text-slate-400 border border-dashed border-nebula-800/80 rounded-xl p-8 text-center bg-nebula-950/30">
-            <div className="p-4 rounded-full bg-nebula-900/80 text-slate-500 mb-3 border border-nebula-800">
-              <Calendar className="w-8 h-8" />
+          <div className="h-64 flex flex-col items-center justify-center text-slate-400 border border-dashed border-white/[0.1] rounded-2xl p-8 text-center bg-black/20">
+            <div className="p-3.5 rounded-2xl bg-white/[0.04] text-slate-400 mb-3 border border-white/[0.08]">
+              <Calendar className="w-7 h-7" />
             </div>
-            <h3 className="text-sm font-semibold text-slate-200">No hay tareas programadas</h3>
-            <p className="text-xs text-slate-400 max-w-sm mt-1">
-              Usa los botones rápidos de arriba para activar auto-backups cada 6 horas o reinicios preventivos con un solo clic.
+            <h3 className="text-sm font-semibold text-white">No hay tareas programadas</h3>
+            <p className="text-xs text-slate-400 max-w-sm mt-1 mb-4">
+              Usa las plantillas rápidas de arriba para activar auto-backups o reinicios preventivos en 1 clic.
             </p>
-            <button
-              type="button"
+            <Button
+              variant="secondary"
+              size="sm"
+              leftIcon={<Plus className="w-3.5 h-3.5" />}
               onClick={() => setIsModalOpen(true)}
-              className="mt-4 px-3.5 py-2 rounded-lg bg-nebula-800 hover:bg-nebula-750 text-nebula-cyber border border-nebula-700 text-xs font-semibold flex items-center gap-1.5 transition-colors"
             >
-              <Plus className="w-3.5 h-3.5" />
-              <span>Crear Tarea Personalizada</span>
-            </button>
+              Crear Tarea Personalizada
+            </Button>
           </div>
         ) : (
           <div className="grid grid-cols-1 md:grid-cols-2 xl:grid-cols-3 gap-3.5">
@@ -417,37 +420,36 @@ export const TaskScheduler: React.FC<TaskSchedulerProps> = ({ serverId }) => {
               return (
                 <div
                   key={task.id}
-                  className={`flex flex-col justify-between p-4 rounded-xl border transition-all ${
+                  className={`flex flex-col justify-between p-4 rounded-2xl border transition-[border-color,opacity] duration-150 ${
                     task.enabled
-                      ? 'bg-nebula-950/80 border-nebula-800 hover:border-nebula-700'
-                      : 'bg-nebula-950/40 border-nebula-850 opacity-60'
+                      ? 'eh-recessed hover:border-white/[0.16]'
+                      : 'eh-recessed opacity-60'
                   }`}
                 >
                   <div>
-                    {/* Top Row: Action Badge & Toggle */}
                     <div className="flex items-center justify-between gap-2 mb-2.5">
                       <div className="flex items-center gap-1.5">
                         {task.action === 'backup' && (
-                          <span className="px-2 py-0.5 rounded-md bg-blue-950/80 border border-blue-500/30 text-blue-300 font-semibold text-[10px] flex items-center gap-1">
+                          <span className="px-2 py-0.5 rounded-md bg-sky-500/12 border border-sky-400/25 text-sky-300 font-medium text-[10px] flex items-center gap-1">
                             <Archive className="w-3 h-3" />
-                            <span>Copia de Seguridad</span>
+                            <span>Backup</span>
                           </span>
                         )}
                         {task.action === 'restart' && (
-                          <span className="px-2 py-0.5 rounded-md bg-amber-950/80 border border-amber-500/30 text-amber-300 font-semibold text-[10px] flex items-center gap-1">
+                          <span className="px-2 py-0.5 rounded-md bg-amber-500/12 border border-amber-400/25 text-amber-300 font-medium text-[10px] flex items-center gap-1">
                             <RotateCw className="w-3 h-3" />
-                            <span>Reinicio Automático</span>
+                            <span>Reinicio</span>
                           </span>
                         )}
                         {task.action === 'command' && (
-                          <span className="px-2 py-0.5 rounded-md bg-cyan-950/80 border border-cyan-500/30 text-cyan-300 font-semibold text-[10px] flex items-center gap-1 font-mono">
+                          <span className="px-2 py-0.5 rounded-md bg-cyan-500/12 border border-cyan-400/25 text-cyan-300 font-medium text-[10px] flex items-center gap-1 font-mono">
                             <Terminal className="w-3 h-3" />
                             <span>Comando</span>
                           </span>
                         )}
 
                         {task.serverId === '*' && (
-                          <span className="px-1.5 py-0.5 rounded bg-purple-950/80 border border-purple-500/30 text-purple-300 text-[9px] font-mono">
+                          <span className="px-1.5 py-0.5 rounded-md bg-purple-500/12 border border-purple-400/25 text-purple-300 text-[9px] font-mono">
                             GLOBAL
                           </span>
                         )}
@@ -456,7 +458,7 @@ export const TaskScheduler: React.FC<TaskSchedulerProps> = ({ serverId }) => {
                       <button
                         type="button"
                         onClick={() => handleToggle(task)}
-                        className="text-slate-400 hover:text-slate-200 transition-colors"
+                        className="text-slate-400 hover:text-slate-200 transition-colors cursor-pointer"
                         title={task.enabled ? 'Desactivar tarea' : 'Activar tarea'}
                       >
                         {task.enabled ? (
@@ -467,33 +469,28 @@ export const TaskScheduler: React.FC<TaskSchedulerProps> = ({ serverId }) => {
                       </button>
                     </div>
 
-                    {/* Task Title */}
-                    <h4 className="text-sm font-semibold text-slate-200 line-clamp-1">{task.name}</h4>
+                    <h4 className="text-sm font-semibold text-white line-clamp-1">{task.name}</h4>
 
-                    {/* Schedule Information */}
                     <div className="mt-2 text-xs font-mono text-slate-400 flex items-center gap-1.5">
-                      <Clock className="w-3.5 h-3.5 text-nebula-cyber shrink-0" />
+                      <Clock className="w-3.5 h-3.5 text-cyan-400 shrink-0" />
                       <span className="text-slate-300">{formatScheduleText(task)}</span>
                     </div>
 
-                    {/* Command preview if action is command */}
                     {task.action === 'command' && task.payload?.command && (
-                      <div className="mt-2 px-2.5 py-1 rounded bg-black/50 border border-nebula-800 text-[11px] font-mono text-nebula-cyber truncate">
+                      <div className="mt-2 px-2.5 py-1 rounded-lg bg-black/45 border border-white/[0.06] text-[11px] font-mono text-cyan-300 truncate">
                         /{task.payload.command}
                       </div>
                     )}
 
-                    {/* Next run time */}
-                    <div className="mt-2.5 pt-2.5 border-t border-nebula-800/80 flex items-center justify-between text-[11px] font-mono tabular-nums">
-                      <span className="text-slate-400 font-sans">Próxima:</span>
+                    <div className="mt-2.5 pt-2.5 border-t border-white/[0.06] flex items-center justify-between text-[11px] font-mono tabular-nums">
+                      <span className="text-slate-500 font-sans">Próxima</span>
                       <span className="text-slate-300">
                         {task.nextRunAt ? new Date(task.nextRunAt).toLocaleString() : 'Pendiente'}
                       </span>
                     </div>
 
-                    {/* Status Badge */}
                     <div className="mt-1.5 flex items-center justify-between text-[11px]">
-                      <span className="text-slate-400">Último estado:</span>
+                      <span className="text-slate-500">Estado</span>
                       {task.lastStatus === 'success' && (
                         <span className="text-emerald-400 font-medium flex items-center gap-1">
                           <CheckCircle2 className="w-3 h-3" /> Exitoso
@@ -505,47 +502,39 @@ export const TaskScheduler: React.FC<TaskSchedulerProps> = ({ serverId }) => {
                         </span>
                       )}
                       {task.lastStatus === 'running' && (
-                        <span className="text-nebula-accent font-medium flex items-center gap-1">
-                          <div className="w-2.5 h-2.5 border-2 border-nebula-accent border-t-transparent rounded-full animate-spin" />
+                        <span className="text-emerald-300 font-medium flex items-center gap-1">
+                          <div className="w-2.5 h-2.5 border-2 border-emerald-400 border-t-transparent rounded-full animate-spin" />
                           En ejecución
                         </span>
                       )}
                       {(!task.lastStatus || task.lastStatus === 'idle') && (
-                        <span className="text-slate-400 font-mono text-[10px]">EN ESPERA</span>
+                        <span className="text-slate-400 font-mono text-[10px]">En espera</span>
                       )}
                     </div>
                   </div>
 
-                  {/* Actions Bar */}
-                  <div className="mt-4 pt-3 border-t border-nebula-800/80 flex items-center justify-between gap-2">
-                    <button
-                      type="button"
+                  <div className="mt-4 pt-3 border-t border-white/[0.06] flex items-center justify-between gap-2">
+                    <Button
+                      variant="secondary"
+                      size="xs"
                       disabled={isExecuting}
+                      loading={isExecuting}
+                      leftIcon={<Play className="w-3 h-3 text-emerald-400 fill-current" />}
                       onClick={() => handleRunNow(task.id)}
-                      className="px-2.5 py-1.5 rounded-lg bg-nebula-800 hover:bg-nebula-750 text-slate-200 border border-nebula-700 text-xs font-medium flex items-center gap-1.5 transition-colors disabled:opacity-50"
-                      title="Ejecutar ahora inmediatamente"
                     >
-                      {isExecuting ? (
-                        <>
-                          <div className="w-3 h-3 border-2 border-nebula-accent border-t-transparent rounded-full animate-spin" />
-                          <span>Ejecutando...</span>
-                        </>
-                      ) : (
-                        <>
-                          <Play className="w-3 h-3 text-nebula-accent fill-current" />
-                          <span>Ejecutar Ahora</span>
-                        </>
-                      )}
-                    </button>
+                      {isExecuting ? 'Ejecutando...' : 'Ejecutar Ahora'}
+                    </Button>
 
-                    <button
-                      type="button"
+                    <Button
+                      variant="ghost"
+                      size="xs"
                       onClick={() => handleDelete(task.id)}
-                      className="p-1.5 rounded-lg hover:bg-rose-950/60 text-slate-400 hover:text-rose-400 border border-transparent hover:border-rose-500/30 transition-colors"
                       title="Eliminar tarea"
+                      aria-label="Eliminar tarea"
+                      className="hover:text-rose-300 hover:bg-rose-500/10"
                     >
                       <Trash2 className="w-3.5 h-3.5" />
-                    </button>
+                    </Button>
                   </div>
                 </div>
               );
@@ -555,247 +544,183 @@ export const TaskScheduler: React.FC<TaskSchedulerProps> = ({ serverId }) => {
       </div>
 
       {/* Modal: Create Scheduled Task */}
-      {isModalOpen && (
-        <div
-          className="fixed inset-0 z-50 bg-black/80 backdrop-blur-sm flex items-center justify-center p-4 animate-in fade-in duration-150"
-          onClick={() => setIsModalOpen(false)}
-        >
-          <div
-            onClick={(e) => e.stopPropagation()}
-            className="bg-nebula-900 border border-nebula-750 rounded-2xl w-full max-w-lg shadow-2xl overflow-hidden"
-          >
-            <div className="h-1 w-full bg-nebula-cyber" />
-            <div className="p-6">
-              <div className="flex items-center justify-between pb-3 border-b border-nebula-800">
-                <div className="flex items-center gap-2.5">
-                  <div className="p-2 rounded-lg bg-nebula-800 text-nebula-cyber">
-                    <Clock className="w-4 h-4" />
-                  </div>
-                  <h3 className="text-base font-bold text-slate-100">Nueva Tarea Programada</h3>
-                </div>
-                <button
-                  type="button"
-                  onClick={() => setIsModalOpen(false)}
-                  className="p-1 rounded-lg text-slate-400 hover:text-slate-200 hover:bg-nebula-800"
-                >
-                  <X className="w-4 h-4" />
-                </button>
-              </div>
-
-              <form onSubmit={handleCreateTask} className="mt-4 space-y-4">
-                <div>
-                  <label className="block text-xs font-semibold text-slate-300 mb-1">Nombre Descriptivo</label>
-                  <input
-                    type="text"
-                    required
-                    placeholder="ej. Auto-Backup Nocturno o Reinicio Diario"
-                    value={taskName}
-                    onChange={(e) => setTaskName(e.target.value)}
-                    className="w-full px-3 py-2 rounded-lg bg-nebula-950 border border-nebula-800 text-xs text-slate-200 placeholder-slate-500 focus:outline-none focus:border-nebula-accent"
-                  />
-                </div>
-
-                <div>
-                  <label className="block text-xs font-semibold text-slate-300 mb-1">Tipo de Acción</label>
-                  <div className="grid grid-cols-3 gap-2">
-                    <button
-                      type="button"
-                      onClick={() => setAction('backup')}
-                      className={`p-2.5 rounded-lg border text-xs font-medium flex flex-col items-center gap-1.5 transition-colors ${
-                        action === 'backup'
-                          ? 'bg-blue-950/60 border-blue-500 text-blue-300'
-                          : 'bg-nebula-950 border-nebula-800 text-slate-400 hover:border-nebula-700'
-                      }`}
-                    >
-                      <Archive className="w-4 h-4" />
-                      <span>Auto-Backup</span>
-                    </button>
-
-                    <button
-                      type="button"
-                      onClick={() => setAction('restart')}
-                      className={`p-2.5 rounded-lg border text-xs font-medium flex flex-col items-center gap-1.5 transition-colors ${
-                        action === 'restart'
-                          ? 'bg-amber-950/60 border-amber-500 text-amber-300'
-                          : 'bg-nebula-950 border-nebula-800 text-slate-400 hover:border-nebula-700'
-                      }`}
-                    >
-                      <RotateCw className="w-4 h-4" />
-                      <span>Reinicio</span>
-                    </button>
-
-                    <button
-                      type="button"
-                      onClick={() => setAction('command')}
-                      className={`p-2.5 rounded-lg border text-xs font-medium flex flex-col items-center gap-1.5 transition-colors ${
-                        action === 'command'
-                          ? 'bg-cyan-950/60 border-cyan-500 text-cyan-300'
-                          : 'bg-nebula-950 border-nebula-800 text-slate-400 hover:border-nebula-700'
-                      }`}
-                    >
-                      <Terminal className="w-4 h-4" />
-                      <span>Comando</span>
-                    </button>
-                  </div>
-                </div>
-
-                {action === 'backup' && (
-                  <div>
-                    <label className="block text-xs font-semibold text-slate-300 mb-1">Nota o Comentario del Backup (Opcional)</label>
-                    <input
-                      type="text"
-                      placeholder="ej. Respaldo previo a mantenimiento semanal"
-                      value={backupComment}
-                      onChange={(e) => setBackupComment(e.target.value)}
-                      className="w-full px-3 py-2 rounded-lg bg-nebula-950 border border-nebula-800 text-xs text-slate-200 placeholder-slate-500 focus:outline-none focus:border-nebula-accent"
-                    />
-                  </div>
-                )}
-
-                {action === 'command' && (
-                  <div>
-                    <label className="block text-xs font-semibold text-slate-300 mb-1">Comando de Minecraft a Ejecutar</label>
-                    <input
-                      type="text"
-                      required
-                      placeholder="ej. save-all, say Servidor operativo, chunky continue"
-                      value={command}
-                      onChange={(e) => setCommand(e.target.value)}
-                      className="w-full px-3 py-2 rounded-lg bg-nebula-950 border border-nebula-800 text-xs font-mono text-slate-200 placeholder-slate-500 focus:outline-none focus:border-nebula-accent"
-                    />
-                  </div>
-                )}
-
-                <div>
-                  <label className="block text-xs font-semibold text-slate-300 mb-1">Frecuencia / Programación</label>
-                  <div className="grid grid-cols-3 gap-2 mb-3">
-                    <button
-                      type="button"
-                      onClick={() => setScheduleType('interval')}
-                      className={`p-2 rounded-lg border text-xs font-medium transition-colors ${
-                        scheduleType === 'interval'
-                          ? 'bg-nebula-accent/10 border-nebula-accent text-nebula-accent'
-                          : 'bg-nebula-950 border-nebula-800 text-slate-400'
-                      }`}
-                    >
-                      Por Intervalo
-                    </button>
-                    <button
-                      type="button"
-                      onClick={() => setScheduleType('daily')}
-                      className={`p-2 rounded-lg border text-xs font-medium transition-colors ${
-                        scheduleType === 'daily'
-                          ? 'bg-nebula-accent/10 border-nebula-accent text-nebula-accent'
-                          : 'bg-nebula-950 border-nebula-800 text-slate-400'
-                      }`}
-                    >
-                      Diario
-                    </button>
-                    <button
-                      type="button"
-                      onClick={() => setScheduleType('cron')}
-                      className={`p-2 rounded-lg border text-xs font-medium transition-colors ${
-                        scheduleType === 'cron'
-                          ? 'bg-nebula-accent/10 border-nebula-accent text-nebula-accent'
-                          : 'bg-nebula-950 border-nebula-800 text-slate-400'
-                      }`}
-                    >
-                      Expresión Cron
-                    </button>
-                  </div>
-
-                  {scheduleType === 'interval' && (
-                    <div>
-                      <select
-                        value={intervalMinutes}
-                        onChange={(e) => setIntervalMinutes(Number(e.target.value))}
-                        className="w-full px-3 py-2 rounded-lg bg-nebula-950 border border-nebula-800 text-xs text-slate-200 focus:outline-none focus:border-nebula-accent font-mono"
-                      >
-                        <option value={30}>Cada 30 minutos</option>
-                        <option value={60}>Cada 1 hora</option>
-                        <option value={120}>Cada 2 horas</option>
-                        <option value={360}>Cada 6 horas (Recomendado para Backups)</option>
-                        <option value={720}>Cada 12 horas</option>
-                        <option value={1440}>Cada 24 horas</option>
-                      </select>
-                    </div>
-                  )}
-
-                  {scheduleType === 'daily' && (
-                    <div className="flex items-center gap-2">
-                      <span className="text-xs text-slate-400">Ejecutar todos los días a las:</span>
-                      <input
-                        type="time"
-                        value={timeOfDay}
-                        onChange={(e) => setTimeOfDay(e.target.value)}
-                        className="px-3 py-1.5 rounded-lg bg-nebula-950 border border-nebula-800 text-xs font-mono text-slate-200 focus:outline-none focus:border-nebula-accent"
-                      />
-                    </div>
-                  )}
-
-                  {scheduleType === 'cron' && (
-                    <div className="space-y-2">
-                      <input
-                        type="text"
-                        placeholder="0 4 * * * (minuto hora día mes día-semana)"
-                        value={cronExpression}
-                        onChange={(e) => setCronExpression(e.target.value)}
-                        className="w-full px-3 py-2 rounded-lg bg-nebula-950 border border-nebula-800 text-xs font-mono text-slate-200 placeholder-slate-500 focus:outline-none focus:border-nebula-accent"
-                      />
-                      <div className="flex flex-wrap gap-1.5">
-                        {[
-                          { expr: '0 * * * *', label: 'Cada hora' },
-                          { expr: '0 */6 * * *', label: 'Cada 6h' },
-                          { expr: '0 4 * * *', label: 'Diario 4AM' },
-                          { expr: '0 3 * * 0', label: 'Domingos 3AM' }
-                        ].map((cp) => (
-                          <button
-                            key={cp.expr}
-                            type="button"
-                            onClick={() => setCronExpression(cp.expr)}
-                            className="px-2 py-0.5 rounded bg-nebula-950 hover:bg-nebula-800 border border-nebula-800 text-[10px] font-mono text-slate-400 hover:text-nebula-cyber transition-colors"
-                          >
-                            {cp.label} ({cp.expr})
-                          </button>
-                        ))}
-                      </div>
-                    </div>
-                  )}
-                </div>
-
-                <div className="pt-2 border-t border-nebula-800">
-                  <label className="flex items-center gap-2.5 text-xs text-slate-300 cursor-pointer">
-                    <input
-                      type="checkbox"
-                      checked={applyToAll}
-                      onChange={(e) => setApplyToAll(e.target.checked)}
-                      className="w-4 h-4 rounded bg-nebula-950 border-nebula-800 text-nebula-accent focus:ring-0"
-                    />
-                    <span>Aplicar esta tarea como regla GLOBAL para todos los servidores actuales y futuros</span>
-                  </label>
-                </div>
-
-                <div className="pt-4 flex items-center justify-end gap-3 border-t border-nebula-800">
-                  <button
-                    type="button"
-                    onClick={() => setIsModalOpen(false)}
-                    className="px-4 py-2 rounded-lg bg-nebula-850 hover:bg-nebula-800 text-slate-300 text-xs font-medium transition-colors"
-                  >
-                    Cancelar
-                  </button>
-                  <button
-                    type="submit"
-                    disabled={isSaving}
-                    className="px-4 py-2 rounded-xl bg-nebula-accent hover:bg-emerald-400 text-slate-950 font-bold text-xs flex items-center gap-1.5 transition-colors disabled:opacity-50"
-                  >
-                    {isSaving ? 'Guardando...' : 'Crear Tarea Programada'}
-                  </button>
-                </div>
-              </form>
-            </div>
+      <ModalShell
+        isOpen={isModalOpen}
+        onClose={() => setIsModalOpen(false)}
+        title="Nueva Tarea Programada"
+        subtitle="Automatización Cron para esta instancia o flota"
+        icon={<Clock className="w-4 h-4 text-cyan-400" />}
+        maxWidth="lg"
+        footer={
+          <>
+            <Button variant="ghost" size="sm" onClick={() => setIsModalOpen(false)}>
+              Cancelar
+            </Button>
+            <Button
+              type="submit"
+              form="create-task-form"
+              variant="primary"
+              size="sm"
+              loading={isSaving}
+            >
+              {isSaving ? 'Guardando...' : 'Crear Tarea'}
+            </Button>
+          </>
+        }
+      >
+        <form id="create-task-form" onSubmit={handleCreateTask} className="space-y-4">
+          <div>
+            <label className="block text-xs font-medium text-slate-300 mb-1.5">
+              Nombre Descriptivo
+            </label>
+            <input
+              type="text"
+              required
+              placeholder="ej. Auto-Backup Nocturno o Reinicio Diario"
+              value={taskName}
+              onChange={(e) => setTaskName(e.target.value)}
+              className="w-full h-10 px-3 rounded-xl eh-recessed text-xs text-slate-200 placeholder-slate-500 focus:outline-none focus:border-emerald-400/60"
+            />
           </div>
-        </div>
-      )}
+
+          <div>
+            <label className="block text-xs font-medium text-slate-300 mb-1.5">
+              Tipo de Acción
+            </label>
+            <SegmentedControl
+              value={action}
+              onChange={setAction}
+              options={[
+                { value: 'backup', label: 'Auto-Backup', icon: <Archive className="w-3.5 h-3.5 text-sky-400" /> },
+                { value: 'restart', label: 'Reinicio', icon: <RotateCw className="w-3.5 h-3.5 text-amber-400" /> },
+                { value: 'command', label: 'Comando', icon: <Terminal className="w-3.5 h-3.5 text-cyan-400" /> }
+              ]}
+            />
+          </div>
+
+          {action === 'backup' && (
+            <div>
+              <label className="block text-xs font-medium text-slate-300 mb-1.5">
+                Nota o Comentario del Backup (Opcional)
+              </label>
+              <input
+                type="text"
+                placeholder="ej. Respaldo previo a mantenimiento semanal"
+                value={backupComment}
+                onChange={(e) => setBackupComment(e.target.value)}
+                className="w-full h-10 px-3 rounded-xl eh-recessed text-xs text-slate-200 placeholder-slate-500 focus:outline-none focus:border-emerald-400/60"
+              />
+            </div>
+          )}
+
+          {action === 'command' && (
+            <div>
+              <label className="block text-xs font-medium text-slate-300 mb-1.5">
+                Comando de Minecraft a Ejecutar
+              </label>
+              <input
+                type="text"
+                required
+                placeholder="ej. save-all, say Servidor operativo, chunky continue"
+                value={command}
+                onChange={(e) => setCommand(e.target.value)}
+                className="w-full h-10 px-3 rounded-xl eh-recessed text-xs font-mono text-slate-200 placeholder-slate-500 focus:outline-none focus:border-emerald-400/60"
+              />
+            </div>
+          )}
+
+          <div className="space-y-3">
+            <label className="block text-xs font-medium text-slate-300">
+              Frecuencia / Programación
+            </label>
+            <SegmentedControl
+              size="sm"
+              value={scheduleType}
+              onChange={setScheduleType}
+              options={[
+                { value: 'interval', label: 'Por Intervalo' },
+                { value: 'daily', label: 'Diario' },
+                { value: 'cron', label: 'Expresión Cron' }
+              ]}
+            />
+
+            {scheduleType === 'interval' && (
+              <select
+                value={intervalMinutes}
+                onChange={(e) => setIntervalMinutes(Number(e.target.value))}
+                className="w-full h-10 px-3 rounded-xl eh-recessed text-xs text-slate-200 focus:outline-none focus:border-emerald-400/60 font-mono"
+              >
+                <option value={30} className="bg-[#0b101a]">Cada 30 minutos</option>
+                <option value={60} className="bg-[#0b101a]">Cada 1 hora</option>
+                <option value={120} className="bg-[#0b101a]">Cada 2 horas</option>
+                <option value={360} className="bg-[#0b101a]">Cada 6 horas (Recomendado para Backups)</option>
+                <option value={720} className="bg-[#0b101a]">Cada 12 horas</option>
+                <option value={1440} className="bg-[#0b101a]">Cada 24 horas</option>
+              </select>
+            )}
+
+            {scheduleType === 'daily' && (
+              <div className="flex items-center gap-3">
+                <span className="text-xs text-slate-400">Ejecutar todos los días a las:</span>
+                <input
+                  type="time"
+                  value={timeOfDay}
+                  onChange={(e) => setTimeOfDay(e.target.value)}
+                  className="h-9 px-3 rounded-xl eh-recessed text-xs font-mono text-slate-200 focus:outline-none focus:border-emerald-400/60"
+                />
+              </div>
+            )}
+
+            {scheduleType === 'cron' && (
+              <div className="space-y-2">
+                <input
+                  type="text"
+                  placeholder="0 4 * * * (minuto hora día mes día-semana)"
+                  value={cronExpression}
+                  onChange={(e) => setCronExpression(e.target.value)}
+                  className="w-full h-10 px-3 rounded-xl eh-recessed text-xs font-mono text-slate-200 placeholder-slate-500 focus:outline-none focus:border-emerald-400/60"
+                />
+                <div className="flex flex-wrap gap-1.5">
+                  {[
+                    { expr: '0 * * * *', label: 'Cada hora' },
+                    { expr: '0 */6 * * *', label: 'Cada 6h' },
+                    { expr: '0 4 * * *', label: 'Diario 4AM' },
+                    { expr: '0 3 * * 0', label: 'Domingos 3AM' }
+                  ].map((cp) => (
+                    <button
+                      key={cp.expr}
+                      type="button"
+                      onClick={() => setCronExpression(cp.expr)}
+                      className="px-2 py-1 rounded-lg eh-recessed hover:border-white/[0.18] text-[10px] font-mono text-slate-400 hover:text-cyan-300 transition-colors cursor-pointer"
+                    >
+                      {cp.label} ({cp.expr})
+                    </button>
+                  ))}
+                </div>
+              </div>
+            )}
+          </div>
+
+          <div className="pt-2 border-t border-white/[0.06]">
+            <label className="inline-flex items-center gap-2.5 text-xs text-slate-300 cursor-pointer select-none">
+              <input
+                type="checkbox"
+                checked={applyToAll}
+                onChange={(e) => setApplyToAll(e.target.checked)}
+                className="sr-only peer"
+              />
+              <span className="w-4 h-4 rounded-[5px] bg-black/40 border border-white/15 peer-checked:bg-emerald-400 peer-checked:border-emerald-400 flex items-center justify-center transition-colors shrink-0">
+                <Check
+                  className={`w-3 h-3 text-[#040a08] stroke-[3] transition-opacity ${
+                    applyToAll ? 'opacity-100' : 'opacity-0'
+                  }`}
+                />
+              </span>
+              <span>Aplicar esta tarea como regla GLOBAL para todos los servidores</span>
+            </label>
+          </div>
+        </form>
+      </ModalShell>
     </div>
   );
 };

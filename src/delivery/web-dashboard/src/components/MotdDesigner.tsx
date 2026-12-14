@@ -198,17 +198,17 @@ export const MotdDesigner: React.FC<MotdDesignerProps> = ({
       </div>
 
       {/* Formatting & Color Palette Toolbar */}
-      <div className="bg-nebula-900 border border-nebula-800 rounded-xl p-3.5 space-y-3">
+      <div className="eh-surface rounded-2xl p-4 space-y-3">
         <div className="flex items-center justify-between">
-          <div className="flex items-center gap-2 text-xs font-semibold text-slate-300">
-            <Palette className="w-3.5 h-3.5 text-nebula-accent" />
+          <div className="flex items-center gap-2 text-xs font-medium text-slate-300">
+            <Palette className="w-3.5 h-3.5 text-emerald-400" />
             <span>Paleta de Colores y Formatos (§ / &)</span>
           </div>
           <div className="flex items-center gap-1.5">
             <button
               type="button"
               onClick={copyToClipboard}
-              className="p-1.5 rounded-lg bg-nebula-800 hover:bg-nebula-750 text-slate-400 hover:text-slate-200 transition-colors text-xs flex items-center gap-1"
+              className="px-2 py-1 rounded-lg bg-white/[0.04] hover:bg-white/[0.08] border border-white/[0.07] text-slate-400 hover:text-slate-200 transition-colors text-xs flex items-center gap-1 cursor-pointer"
               title="Copiar texto con códigos"
             >
               {copied ? <Check className="w-3.5 h-3.5 text-emerald-400" /> : <Copy className="w-3.5 h-3.5" />}
@@ -217,7 +217,7 @@ export const MotdDesigner: React.FC<MotdDesignerProps> = ({
             <button
               type="button"
               onClick={() => onChange('')}
-              className="p-1.5 rounded-lg bg-nebula-800 hover:bg-nebula-750 text-slate-400 hover:text-rose-400 transition-colors text-xs flex items-center gap-1"
+              className="px-2 py-1 rounded-lg bg-white/[0.04] hover:bg-rose-500/10 border border-white/[0.07] text-slate-400 hover:text-rose-300 transition-colors text-xs flex items-center gap-1 cursor-pointer"
               title="Limpiar MOTD"
             >
               <RotateCcw className="w-3.5 h-3.5" />
@@ -234,7 +234,7 @@ export const MotdDesigner: React.FC<MotdDesignerProps> = ({
               type="button"
               onClick={() => insertCode(c.code)}
               style={{ backgroundColor: c.hex }}
-              className={`h-7 rounded flex items-center justify-center text-xs font-mono font-bold shadow-sm border border-black/30 hover:scale-110 active:scale-95 transition-transform ${
+              className={`h-7 rounded-md flex items-center justify-center text-xs font-mono font-bold border border-black/30 hover:scale-105 active:scale-95 transition-transform cursor-pointer ${
                 c.textLight ? 'text-white' : 'text-slate-900'
               }`}
               title={`Color ${c.name} (§${c.code})`}
@@ -245,29 +245,29 @@ export const MotdDesigner: React.FC<MotdDesignerProps> = ({
         </div>
 
         {/* Format buttons */}
-        <div className="flex flex-wrap items-center gap-1.5 pt-1 border-t border-nebula-800/60">
+        <div className="flex flex-wrap items-center gap-1.5 pt-2 border-t border-white/[0.06]">
           {MINECRAFT_FORMATS.map((f) => (
             <button
               key={f.code}
               type="button"
               onClick={() => insertCode(f.code)}
-              className="px-2.5 py-1 rounded bg-nebula-850 hover:bg-nebula-800 border border-nebula-700 text-slate-300 hover:text-white text-xs font-mono font-semibold transition-colors flex items-center gap-1"
+              className="px-2.5 py-1 rounded-lg eh-recessed hover:border-white/[0.16] text-slate-300 hover:text-white text-xs font-mono font-semibold transition-colors flex items-center gap-1 cursor-pointer"
             >
-              <span className="text-nebula-accent font-bold">§{f.code}</span>
-              <span className="text-[11px] text-slate-400 font-sans">{f.name}</span>
+              <span className="text-emerald-400 font-bold">§{f.code}</span>
+              <span className="text-[11px] text-slate-400 font-sans font-normal">{f.name}</span>
             </button>
           ))}
         </div>
 
         {/* Quick Templates */}
-        <div className="pt-2 border-t border-nebula-800/60 flex items-center gap-2 overflow-x-auto text-[11px]">
-          <span className="text-slate-500 shrink-0 font-medium">Plantillas rápidas:</span>
+        <div className="pt-2 border-t border-white/[0.06] flex items-center gap-2 overflow-x-auto no-scrollbar text-[11px]">
+          <span className="text-slate-500 shrink-0 font-medium">Plantillas:</span>
           {MOTD_TEMPLATES.map((tmpl) => (
             <button
               key={tmpl.name}
               type="button"
               onClick={() => onChange(tmpl.text)}
-              className="px-2 py-0.5 rounded bg-nebula-800 hover:bg-nebula-750 text-slate-300 hover:text-nebula-accent border border-nebula-700/50 whitespace-nowrap transition-colors"
+              className="px-2.5 py-1 rounded-lg bg-white/[0.04] hover:bg-white/[0.08] text-slate-300 hover:text-emerald-300 border border-white/[0.07] whitespace-nowrap transition-colors cursor-pointer"
             >
               {tmpl.name}
             </button>
@@ -277,8 +277,8 @@ export const MotdDesigner: React.FC<MotdDesignerProps> = ({
 
       {/* Raw MOTD Text Editor */}
       <div className="space-y-1.5">
-        <label className="block text-xs font-semibold text-slate-300">
-          Texto MOTD (Soporta salto de línea con Enter o <code className="text-nebula-accent">\n</code>)
+        <label className="block text-xs font-medium text-slate-300">
+          Texto MOTD (Soporta salto de línea con Enter o <code className="text-emerald-400">\n</code>)
         </label>
         <textarea
           ref={textareaRef}
@@ -286,7 +286,7 @@ export const MotdDesigner: React.FC<MotdDesignerProps> = ({
           onChange={(e) => onChange(e.target.value)}
           rows={3}
           placeholder="§a¡Bienvenido a mi servidor de Minecraft!\n§7Únete con la versión 1.21.x"
-          className="w-full px-3 py-2 rounded-lg bg-nebula-950 border border-nebula-750 text-slate-200 text-xs font-mono focus:outline-none focus:border-nebula-accent transition-colors resize-y"
+          className="w-full px-3.5 py-2.5 rounded-xl eh-recessed text-slate-200 text-xs font-mono focus:outline-none focus:border-emerald-400/60 transition-colors resize-y"
         />
         <p className="text-[11px] text-slate-500">
           Tip: Minecraft permite hasta 2 líneas en la lista de servidores. Usa Enter para separar los renglones.
