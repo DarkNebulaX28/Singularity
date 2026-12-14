@@ -881,21 +881,21 @@ export const FileManager: React.FC<FileManagerProps> = ({ serverId }) => {
   return (
     <div
       className={`${
-        isZenFullscreen ? 'fixed inset-0 z-50 rounded-none' : 'rounded-2xl h-full'
-      } bg-nebula-900 border border-nebula-800 flex flex-col shadow-md overflow-hidden`}
+        isZenFullscreen ? 'fixed inset-0 z-50 rounded-none bg-[#04060a]' : 'rounded-2xl h-full'
+      } eh-surface flex flex-col overflow-hidden`}
     >
       {/* Top Studio Header & Mode Switcher */}
-      <div className="p-3 border-b border-nebula-800 flex flex-wrap items-center justify-between gap-2.5 bg-nebula-950/60 shrink-0">
+      <div className="p-3 border-b border-white/[0.06] flex flex-wrap items-center justify-between gap-2.5 bg-black/25 shrink-0">
         {/* Left: Mode Toggle + Breadcrumbs */}
         <div className="flex items-center gap-2.5 overflow-x-auto max-w-full">
           {/* Switcher between Explorer Table & VS Code / Antigravity Studio IDE */}
-          <div className="inline-flex rounded-xl bg-nebula-950 p-0.5 border border-nebula-800 shrink-0">
+          <div className="inline-flex rounded-xl eh-recessed p-0.5 shrink-0">
             <button
               type="button"
               onClick={() => setViewMode('explorer')}
-              className={`px-2.5 py-1 rounded-lg text-xs font-semibold flex items-center gap-1.5 transition-all ${
+              className={`px-2.5 py-1 rounded-lg text-xs font-medium flex items-center gap-1.5 transition-colors cursor-pointer ${
                 viewMode === 'explorer'
-                  ? 'bg-nebula-800 text-white shadow-xs'
+                  ? 'bg-white/[0.09] text-white'
                   : 'text-slate-400 hover:text-slate-200'
               }`}
               title="Vista Tabla de Archivos"
@@ -906,9 +906,9 @@ export const FileManager: React.FC<FileManagerProps> = ({ serverId }) => {
             <button
               type="button"
               onClick={() => setViewMode('ide')}
-              className={`px-2.5 py-1 rounded-lg text-xs font-semibold flex items-center gap-1.5 transition-all ${
+              className={`px-2.5 py-1 rounded-lg text-xs font-medium flex items-center gap-1.5 transition-colors cursor-pointer ${
                 viewMode === 'ide'
-                  ? 'bg-nebula-accent/20 text-nebula-accent border border-nebula-accent/30 shadow-xs'
+                  ? 'bg-emerald-500/15 text-emerald-300 border border-emerald-400/30'
                   : 'text-slate-400 hover:text-slate-200'
               }`}
               title="Motor Oficial VS Code / Antigravity IDE Integrado"
@@ -1058,7 +1058,7 @@ export const FileManager: React.FC<FileManagerProps> = ({ serverId }) => {
               </button>
 
               {isIdeMenuOpen && (
-                <div className="absolute right-0 top-full mt-1.5 w-64 rounded-xl bg-nebula-900 border border-nebula-750 shadow-2xl z-50 py-1.5 backdrop-blur-md animate-in fade-in zoom-in-95 duration-150">
+                <div className="absolute right-0 top-full mt-1.5 w-64 rounded-2xl eh-glass z-50 py-1.5 animate-eh-modal">
                   <div className="px-3 py-1.5 text-[10px] font-mono text-slate-400 font-bold uppercase tracking-wider border-b border-nebula-800 mb-1">
                     Abrir con Auto-Sync en:
                   </div>
@@ -1287,9 +1287,9 @@ export const FileManager: React.FC<FileManagerProps> = ({ serverId }) => {
           )}
 
           {/* Right Monaco Editor Workbench */}
-          <div className="flex-1 flex flex-col min-w-0 bg-[#070a12]">
+          <div className="flex-1 flex flex-col min-w-0 bg-[#06090f]">
             {/* Multi-Tab Bar + Editor Controls */}
-            <div className="h-10 border-b border-nebula-800 bg-nebula-950 flex items-center justify-between px-2 gap-2 shrink-0">
+            <div className="h-10 border-b border-white/[0.06] bg-black/30 flex items-center justify-between px-2 gap-2 shrink-0">
               <div className="flex items-center gap-1 overflow-x-auto no-scrollbar min-w-0 flex-1">
                 {!isSidebarOpen && (
                   <button

@@ -1,23 +1,22 @@
-import React, { useState, useEffect, useCallback, useMemo } from 'react';
+import React, { useState, useEffect, useCallback } from 'react';
 import {
-  Cpu,
+  Coffee,
   Download,
-  RotateCw,
   CheckCircle2,
-  AlertCircle,
-  HardDrive,
-  Sparkles,
-  Info,
-  ShieldCheck,
-  FolderOpen,
   Copy,
-  Check,
-  Terminal
+  RefreshCw,
+  Cpu,
+  Terminal,
+  ShieldCheck,
+  AlertCircle,
+  Loader2,
+  Sparkles,
+  Layers
 } from 'lucide-react';
 import { api } from '../services/api-client.js';
-import { useDialog } from '../context/DialogContext.js';
+import { Button, PageHeader, SegmentedControl } from '../components/ui/index.js';
 
-export interface JavaRuntimeInfo {
+interface JavaRuntimeInfo {
   id: string;
   majorVersion: number;
   versionString: string;
@@ -26,84 +25,76 @@ export interface JavaRuntimeInfo {
   isPortable: boolean;
 }
 
-interface TemurinPreset {
-  majorVersion: number;
-  label: string;
-  badge: string;
-  badgeColor: string;
-  recommendedFor: string;
-  description: string;
-}
-
-const TEMURIN_PRESETS: TemurinPreset[] = [
+const TEMURIN_PRESETS = [
   {
-    majorVersion: 25,
-    label: 'Java 25 GA',
-    badge: 'Requerido 26.1+ (2026+)',
-    badgeColor: 'bg-indigo-500/10 text-indigo-400 border-indigo-500/30',
-    recommendedFor: 'Minecraft 26.1, 26.2, 26.3+',
-    description: 'Obligatorio para la nueva generación de servidores Minecraft 26.x. Ofrece compatibilidad nativa con class file 69.0 y mejoras críticas de recolección de basura.'
+    version: 25,
+    label: 'Java 25 (Latest)',
+    mcRange: 'Minecraft 26.x+ / Experimental',
+    recommended: false,
+    tag: 'Bleeding Edge'
   },
   {
-    majorVersion: 21,
+    version: 21,
     label: 'Java 21 LTS',
-    badge: 'Estándar 1.20.5 - 1.21.x',
-    badgeColor: 'bg-emerald-500/10 text-emerald-400 border-emerald-500/30',
-    recommendedFor: 'Minecraft 1.20.5 a 1.21.x',
-    description: 'Requerido para las versiones 1.20.5 hasta 1.21.x. Incorpora optimizaciones de Garbage Collection ZGC y mayor rendimiento de ticks.'
+    mcRange: 'Minecraft 1.20.5 – 1.21.x',
+    recommended: true,
+    tag: 'Recomendado'
   },
   {
-    majorVersion: 17,
+    version: 17,
     label: 'Java 17 LTS',
-    badge: 'Estándar 1.18 - 1.20.4',
-    badgeColor: 'bg-cyan-500/10 text-cyan-400 border-cyan-500/30',
-    recommendedFor: 'Minecraft 1.17 a 1.20.4 & Forge/Fabric',
-    description: 'La versión más estable para servidores intermedios de modpacks y plugins de las actualizaciones Caves & Cliffs y Trails & Tales.'
+    mcRange: 'Minecraft 1.18 – 1.20.4',
+    recommended: true,
+    tag: 'Estándar'
   },
   {
-    majorVersion: 8,
-    label: 'Java 8 LTS',
-    badge: 'Legacy Modpacks',
-    badgeColor: 'bg-amber-500/10 text-amber-400 border-amber-500/30',
-    recommendedFor: 'Minecraft 1.12.2, 1.7.10 y anteriores',
-    description: 'Indispensable para ejecutar el catálogo histórico de mods clásicos de CurseForge (Thaumcraft, IndustrialCraft, BuildCraft, etc.).'
-  },
-  {
-    majorVersion: 11,
+    version: 11,
     label: 'Java 11 LTS',
-    badge: 'Compatibilidad Intermedia',
-    badgeColor: 'bg-purple-500/10 text-purple-400 border-purple-500/30',
-    recommendedFor: 'Minecraft 1.16.5 & versiones híbridas',
-    description: 'Diseñado para entornos que requieren compatibilidad con librerías empresariales heredadas.'
+    mcRange: 'Minecraft 1.17 / Legacy Plugins',
+    recommended: false,
+    tag: 'Legacy'
+  },
+  {
+    version: 8,
+    label: 'Java 8 LTS',
+    mcRange: 'Minecraft 1.8 – 1.16.5',
+    recommended: false,
+    tag: 'Clásico'
   }
 ];
 
+const COMPATIBILITY_MATRIX = [
+  { mc: '1.21.x / 1.20.5+', java: 'Java 21 LTS', notes: 'Obligatorio en Paper/Fabric modernos' },
+  { mc: '1.18 – 1.20.4', java: 'Java 17 LTS', notes: 'Soporte óptimo para mods y plugins' },
+  { mc: '1.17.x', java: 'Java 16 / 17 LTS', notes: 'Transición a Java moderno' },
+  { mc: '1.8 – 1.16.5', java: 'Java 8 / 11 LTS', notes: 'Forge/Spigot clásicos requieren Java 8' }
+];
+
+const RAM_OPTIONS = [4, 6, 8, 12, 16];
+
 export const JavaManagerPage: React.FC = () => {
-  const { toast } = useDialog();
   const [runtimes, setRuntimes] = useState<JavaRuntimeInfo[]>([]);
-  const [isLoading, setIsLoading] = useState(true);
-  const [isScanning, setIsScanning] = useState(false);
+  const [loading, setLoading] = useState(true);
   const [downloadingVersion, setDownloadingVersion] = useState<number | null>(null);
-  const [actionSuccess, setActionSuccess] = useState<string | null>(null);
-  const [actionError, setActionError] = useState<string | null>(null);
-  const [copiedPathId, setCopiedPathId] = useState<string | null>(null);
-
-  // JVM Flags Optimizer State
-  const [flagRamGb, setFlagRamGb] = useState<number>(8);
-  const [flagProfile, setFlagProfile] = useState<'aikar' | 'zgc'>('aikar');
+  const [copiedPath, setCopiedPath] = useState<string | null>(null);
   const [copiedFlags, setCopiedFlags] = useState(false);
+  const [statusMessage, setStatusMessage] = useState<{ type: 'success' | 'error'; text: string } | null>(null);
 
-  const fetchRuntimes = useCallback(async (quiet = false) => {
-    if (!quiet) setIsScanning(true);
-    setActionError(null);
+  const [flagProfile, setFlagProfile] = useState<'aikar' | 'zgc'>('aikar');
+  const [ramGb, setRamGb] = useState<number>(8);
+
+  const fetchRuntimes = useCallback(async () => {
+    setLoading(true);
     try {
       const data = await api.get<JavaRuntimeInfo[]>('/java/detect');
-      setRuntimes(data || []);
-    } catch (err: unknown) {
-      setActionError(err instanceof Error ? err.message : 'Error al detectar runtimes Java');
+      setRuntimes(Array.isArray(data) ? data : []);
+    } catch (err: any) {
+      setStatusMessage({
+        type: 'error',
+        text: err?.message || 'Error al escanear runtimes de Java en el host.'
+      });
     } finally {
-      setIsLoading(false);
-      setIsScanning(false);
+      setLoading(false);
     }
   }, []);
 
@@ -111,427 +102,330 @@ export const JavaManagerPage: React.FC = () => {
     fetchRuntimes();
   }, [fetchRuntimes]);
 
-  const handleDownloadJava = async (majorVersion: number) => {
-    setDownloadingVersion(majorVersion);
-    setActionError(null);
-    setActionSuccess(null);
-
+  const handleDownloadJava = async (version: number) => {
+    setDownloadingVersion(version);
+    setStatusMessage(null);
     try {
-      await api.post('/java/download', { majorVersion });
-      const msg = `¡Java ${majorVersion} LTS descargado e instalado correctamente en Singularity!`;
-      setActionSuccess(msg);
-      toast(msg, 'success');
-      await fetchRuntimes(true);
-      setTimeout(() => setActionSuccess(null), 5000);
-    } catch (err: unknown) {
-      const msg = err instanceof Error ? err.message : `Error al descargar Java ${majorVersion}`;
-      setActionError(msg);
-      toast(msg, 'error');
+      await api.post('/java/download', { majorVersion: version });
+      setStatusMessage({
+        type: 'success',
+        text: `Eclipse Temurin Java ${version} instalado y verificado correctamente.`
+      });
+      await fetchRuntimes();
+    } catch (err: any) {
+      setStatusMessage({
+        type: 'error',
+        text: err?.message || `No se pudo descargar Java ${version}.`
+      });
     } finally {
       setDownloadingVersion(null);
     }
   };
 
-  const handleCopyPath = (id: string, path: string) => {
-    navigator.clipboard.writeText(path);
-    setCopiedPathId(id);
-    toast('Ruta del binario Java copiada al portapapeles', 'info');
-    setTimeout(() => setCopiedPathId(null), 2000);
-  };
-
-  const generatedFlags = useMemo(() => {
-    const mb = flagRamGb * 1024;
-    if (flagProfile === 'zgc') {
-      return `java -Xms${mb}M -Xmx${mb}M -XX:+UseZGC -XX:+ZGenerational -XX:+AlwaysPreTouch -XX:+DisableExplicitGC -XX:+PerfDisableSharedMem -jar server.jar nogui`;
+  const handleCopyPath = async (path: string) => {
+    try {
+      await navigator.clipboard.writeText(path);
+      setCopiedPath(path);
+      setTimeout(() => setCopiedPath(null), 2000);
+    } catch {
+      // Clipboard fallback ignored
     }
-    const g1NewSize = flagRamGb >= 12 ? 40 : 30;
-    const g1MaxNew = flagRamGb >= 12 ? 50 : 40;
-    const g1HeapRegion = flagRamGb >= 12 ? '16M' : '8M';
-    const g1Reserve = flagRamGb >= 12 ? 15 : 20;
-    return `java -Xms${mb}M -Xmx${mb}M -XX:+UseG1GC -XX:+ParallelRefProcEnabled -XX:MaxGCPauseMillis=200 -XX:+UnlockExperimentalVMOptions -XX:+DisableExplicitGC -XX:+AlwaysPreTouch -XX:G1NewSizePercent=${g1NewSize} -XX:G1MaxNewSizePercent=${g1MaxNew} -XX:G1HeapRegionSize=${g1HeapRegion} -XX:G1ReservePercent=${g1Reserve} -XX:G1HeapWastePercent=5 -XX:G1MixedGCCountTarget=4 -XX:InitiatingHeapOccupancyPercent=15 -XX:G1MixedGCLiveThresholdPercent=90 -XX:G1RSetUpdatingPauseTimePercent=5 -XX:SurvivorRatio=32 -XX:+PerfDisableSharedMem -XX:MaxTenuringThreshold=1 -Dusing.aikars.flags=https://mcflags.emc.gs -Daikars.new.flags=true -jar server.jar nogui`;
-  }, [flagRamGb, flagProfile]);
-
-  const handleCopyFlags = () => {
-    navigator.clipboard.writeText(generatedFlags);
-    setCopiedFlags(true);
-    toast('Flags JVM optimizados copiados al portapapeles', 'success');
-    setTimeout(() => setCopiedFlags(false), 2000);
   };
 
-  const hasJavaVersion = (v: number) => runtimes.some((r) => r.majorVersion === v);
+  const generateJvmFlags = (): string => {
+    const mem = `${ramGb}G`;
+    if (flagProfile === 'zgc') {
+      return `-Xms${mem} -Xmx${mem} -XX:+UseZGC -XX:+ZGenerational -XX:+AlwaysPreTouch -XX:+UnlockExperimentalVMOptions -XX:+DisableExplicitGC`;
+    }
+    return `-Xms${mem} -Xmx${mem} -XX:+UseG1GC -XX:+ParallelRefProcEnabled -XX:MaxGCPauseMillis=200 -XX:+UnlockExperimentalVMOptions -XX:+DisableExplicitGC -XX:+AlwaysPreTouch -XX:G1NewSizePercent=30 -XX:G1MaxNewSizePercent=40 -XX:G1HeapRegionSize=8M -XX:G1ReservePercent=20 -XX:G1HeapWastePercent=5 -XX:G1MixedGCCountTarget=4 -XX:InitiatingHeapOccupancyPercent=15 -XX:G1MixedGCLiveThresholdPercent=90 -XX:G1RSetUpdatingPauseTimePercent=5 -XX:SurvivorRatio=32 -XX:+PerfDisableSharedMem -XX:MaxTenuringThreshold=1`;
+  };
+
+  const jvmFlagsString = generateJvmFlags();
+
+  const handleCopyFlags = async () => {
+    try {
+      await navigator.clipboard.writeText(jvmFlagsString);
+      setCopiedFlags(true);
+      setTimeout(() => setCopiedFlags(false), 2000);
+    } catch {
+      // Clipboard fallback ignored
+    }
+  };
 
   return (
-    <div className="space-y-6 animate-fade-in select-none">
-      {/* Top Header */}
-      <div className="flex flex-col md:flex-row md:items-center justify-between gap-4">
-        <div>
-          <h1 className="text-xl font-bold text-slate-100 flex items-center gap-2.5">
-            <Cpu className="w-6 h-6 text-nebula-cyber" />
-            <span>Gestor de Runtimes Java & Optimizador JVM</span>
-          </h1>
-          <p className="text-xs text-slate-400 mt-1">
-            Detección automática de JVM en tu sistema, descargas portables Eclipse Temurin (Adoptium) y generador de flags anti-lag.
-          </p>
-        </div>
+    <div className="space-y-6 animate-eh-view">
+      {/* Header */}
+      <PageHeader
+        title="Gestor de Runtimes Java & JVM"
+        subtitle="Detecta instalaciones locales, descarga Eclipse Temurin oficiales y genera flags JVM optimizados."
+        badge={`${runtimes.length} Detectados`}
+        icon={<Coffee className="w-5 h-5" />}
+        actions={
+          <Button
+            variant="secondary"
+            size="sm"
+            onClick={fetchRuntimes}
+            loading={loading}
+            leftIcon={<RefreshCw className="w-3.5 h-3.5" />}
+          >
+            Re-escanear Host
+          </Button>
+        }
+      />
 
-        <button
-          onClick={() => fetchRuntimes()}
-          disabled={isScanning}
-          className="flex items-center gap-2 px-3.5 py-2 text-xs font-semibold bg-nebula-900 border border-nebula-800 text-slate-300 hover:text-white rounded-xl hover:bg-nebula-850 transition-colors shadow-sm disabled:opacity-50"
+      {/* Feedback Banner */}
+      {statusMessage && (
+        <div
+          className={`p-3.5 rounded-xl border text-xs flex items-center gap-2.5 ${
+            statusMessage.type === 'success'
+              ? 'bg-emerald-500/10 border-emerald-500/25 text-emerald-300'
+              : 'bg-rose-500/10 border-rose-500/25 text-rose-300'
+          }`}
         >
-          <RotateCw className={`w-4 h-4 ${isScanning ? 'animate-spin text-nebula-cyber' : ''}`} />
-          <span>{isScanning ? 'Escaneando Host...' : 'Re-escanear Host'}</span>
-        </button>
-      </div>
-
-      {/* Action Messages */}
-      {actionSuccess && (
-        <div className="p-3.5 rounded-xl bg-emerald-950/40 border border-emerald-500/40 text-emerald-300 text-xs flex items-center gap-2.5 animate-in fade-in">
-          <CheckCircle2 className="w-4 h-4 text-emerald-400 shrink-0" />
-          <span>{actionSuccess}</span>
+          {statusMessage.type === 'success' ? (
+            <CheckCircle2 className="w-4 h-4 text-emerald-400 shrink-0" />
+          ) : (
+            <AlertCircle className="w-4 h-4 text-rose-400 shrink-0" />
+          )}
+          <span>{statusMessage.text}</span>
         </div>
       )}
 
-      {actionError && (
-        <div className="p-3.5 rounded-xl bg-rose-950/40 border border-rose-500/40 text-rose-300 text-xs flex items-center gap-2.5 animate-in fade-in">
-          <AlertCircle className="w-4 h-4 text-rose-400 shrink-0" />
-          <span>{actionError}</span>
-        </div>
-      )}
-
-      {/* Metrics Row */}
-      <div className="grid grid-cols-1 sm:grid-cols-3 gap-4">
-        <div className="p-4 rounded-xl bg-nebula-900 border border-nebula-800 shadow-sm flex items-center justify-between">
-          <div>
-            <span className="text-[11px] text-slate-400 font-medium">Runtimes Detectados</span>
-            <div className="text-2xl font-bold font-mono tabular-nums text-white mt-1">
-              {runtimes.length} <span className="text-xs text-slate-500 font-sans font-normal">instalados</span>
-            </div>
-            <span className="text-[10px] text-slate-500 font-mono mt-0.5 block">
-              Disponibles para servidores
-            </span>
+      {/* Section 1: Host Detected Runtimes */}
+      <section className="eh-surface rounded-2xl p-5 space-y-4">
+        <div className="flex items-center justify-between border-b border-white/[0.06] pb-3">
+          <div className="flex items-center gap-2.5">
+            <Cpu className="w-4 h-4 text-cyan-400" />
+            <h2 className="text-sm font-semibold text-white">Runtimes Detectados en el Sistema</h2>
           </div>
-          <div className="w-10 h-10 rounded-xl bg-nebula-cyber/10 border border-nebula-cyber/20 flex items-center justify-center text-nebula-cyber">
-            <Cpu className="w-5 h-5" />
-          </div>
-        </div>
-
-        <div className="p-4 rounded-xl bg-nebula-900 border border-nebula-800 shadow-sm flex items-center justify-between">
-          <div>
-            <span className="text-[11px] text-slate-400 font-medium">Java Moderno (21 / 25 LTS)</span>
-            <div className="text-base font-bold font-mono mt-1 flex items-center gap-2">
-              {hasJavaVersion(21) || hasJavaVersion(25) ? (
-                <span className="text-emerald-400 flex items-center gap-1.5">
-                  <CheckCircle2 className="w-4 h-4" /> Listo (1.20.5 - 26.3+)
-                </span>
-              ) : (
-                <span className="text-amber-400 flex items-center gap-1.5">
-                  <AlertCircle className="w-4 h-4" /> No instalado
-                </span>
-              )}
-            </div>
-            <span className="text-[10px] text-slate-500 font-mono mt-0.5 block">
-              {hasJavaVersion(21) || hasJavaVersion(25) ? 'Excelente para servidores modernos' : 'Recomendado para Paper/Purpur'}
-            </span>
-          </div>
-          <div className="w-10 h-10 rounded-xl bg-emerald-500/10 border border-emerald-500/20 flex items-center justify-center text-emerald-400">
-            <Sparkles className="w-5 h-5" />
-          </div>
-        </div>
-
-        <div className="p-4 rounded-xl bg-nebula-900 border border-nebula-800 shadow-sm flex items-center justify-between">
-          <div>
-            <span className="text-[11px] text-slate-400 font-medium">Java Legacy (8 LTS)</span>
-            <div className="text-base font-bold font-mono mt-1 flex items-center gap-2">
-              {hasJavaVersion(8) ? (
-                <span className="text-emerald-400 flex items-center gap-1.5">
-                  <CheckCircle2 className="w-4 h-4" /> Listo (1.12.2 / Mods)
-                </span>
-              ) : (
-                <span className="text-slate-400 flex items-center gap-1.5">
-                  Opcional
-                </span>
-              )}
-            </div>
-            <span className="text-[10px] text-slate-500 font-mono mt-0.5 block">
-              Para modpacks clásicos de Forge
-            </span>
-          </div>
-          <div className="w-10 h-10 rounded-xl bg-amber-500/10 border border-amber-500/20 flex items-center justify-center text-amber-400">
-            <HardDrive className="w-5 h-5" />
-          </div>
-        </div>
-      </div>
-
-      {/* Section 1: Detected Host Runtimes Table/Cards */}
-      <div className="bg-nebula-900 border border-nebula-800 rounded-2xl p-5 shadow-md space-y-4">
-        <div className="flex items-center justify-between border-b border-nebula-800/80 pb-3">
-          <div className="flex items-center gap-2">
-            <ShieldCheck className="w-4 h-4 text-nebula-accent" />
-            <h2 className="text-sm font-bold text-white">Runtimes Java Detectados en el Host</h2>
-          </div>
-          <span className="text-[10px] font-mono text-slate-400">
-            Directorio portable: <code className="text-slate-300">data/java/</code>
+          <span className="text-[11px] font-mono tabular-nums text-slate-400">
+            {runtimes.length} disponibles
           </span>
         </div>
 
-        {isLoading ? (
-          <div className="py-12 text-center text-xs text-slate-500 font-mono flex flex-col items-center gap-2">
-            <RotateCw className="w-5 h-5 animate-spin text-nebula-accent" />
-            <span>Escaneando el sistema en busca de instalaciones de Java...</span>
+        {loading ? (
+          <div className="py-10 flex flex-col items-center justify-center gap-2.5 text-slate-400">
+            <Loader2 className="w-5 h-5 animate-spin text-cyan-400" />
+            <span className="text-xs font-mono">Escaneando rutas de Java en el sistema...</span>
           </div>
-        ) : runtimes.length === 0 ? (
-          <div className="p-8 text-center bg-nebula-950/60 rounded-xl border border-dashed border-nebula-800 space-y-2">
-            <AlertCircle className="w-8 h-8 text-amber-400 mx-auto" />
-            <h4 className="text-xs font-bold text-slate-200">No se detectaron JVMs registradas</h4>
-            <p className="text-[11px] text-slate-400 max-w-md mx-auto">
-              No encontramos Java en las rutas típicas del sistema ni en el PATH. Puedes descargar una versión portable oficial de Eclipse Temurin a continuación con un solo clic.
-            </p>
-          </div>
-        ) : (
+        ) : runtimes.length > 0 ? (
           <div className="grid grid-cols-1 md:grid-cols-2 gap-3">
             {runtimes.map((rt) => (
               <div
-                key={rt.id}
-                className="p-3.5 rounded-xl bg-nebula-950 border border-nebula-850 hover:border-nebula-750 transition-all flex flex-col justify-between"
+                key={rt.path}
+                className="eh-recessed rounded-xl p-3.5 flex items-center justify-between gap-3"
               >
-                <div>
-                  <div className="flex items-center justify-between mb-2">
-                    <div className="flex items-center gap-2">
-                      <span className="px-2 py-0.5 rounded text-xs font-mono tabular-nums font-bold bg-nebula-accent/20 text-nebula-accent border border-nebula-accent/30">
-                        Java {rt.majorVersion}
-                      </span>
-                      <span className="text-xs font-bold text-white font-mono">{rt.vendor}</span>
-                    </div>
-
-                    <span className={`text-[10px] font-mono px-2 py-0.5 rounded border ${
-                      rt.isPortable
-                        ? 'bg-purple-500/10 text-purple-400 border-purple-500/30'
-                        : 'bg-slate-800 text-slate-400 border-slate-700'
-                    }`}>
-                      {rt.isPortable ? 'Portable (Singularity)' : 'Sistema Host'}
+                <div className="min-w-0 space-y-1">
+                  <div className="flex items-center gap-2 flex-wrap">
+                    <span className="text-xs font-semibold text-white font-mono tabular-nums">
+                      Java {rt.majorVersion}
                     </span>
-                  </div>
-
-                  <div className="text-[11px] text-slate-400 space-y-1 mb-2 font-mono">
-                    <div className="flex items-center justify-between gap-2 bg-nebula-900/70 px-2.5 py-1.5 rounded-lg border border-nebula-850">
-                      <div className="flex items-center gap-1.5 text-slate-300 truncate" title={rt.path}>
-                        <FolderOpen className="w-3.5 h-3.5 text-slate-500 shrink-0" />
-                        <span className="truncate">{rt.path}</span>
-                      </div>
-                      <button
-                        type="button"
-                        onClick={() => handleCopyPath(rt.id, rt.path)}
-                        className="p-1 rounded hover:bg-nebula-800 text-slate-400 hover:text-white shrink-0 transition-colors"
-                        title="Copiar ruta del ejecutable Java"
-                      >
-                        {copiedPathId === rt.id ? (
-                          <Check className="w-3.5 h-3.5 text-emerald-400" />
-                        ) : (
-                          <Copy className="w-3.5 h-3.5" />
-                        )}
-                      </button>
-                    </div>
-                    <div className="text-[10px] text-slate-500 pt-0.5">
-                      Build: {rt.versionString}
-                    </div>
-                  </div>
-                </div>
-
-                <div className="pt-2 border-t border-nebula-850/60 text-[10px] font-mono text-nebula-cyber flex items-center justify-between">
-                  <span>
-                    {rt.majorVersion >= 25
-                      ? '✓ Compatible con Minecraft 26.1 - 26.3+'
-                      : rt.majorVersion >= 21
-                      ? '✓ Compatible con Minecraft 1.20.5 - 1.21.4+'
-                      : rt.majorVersion >= 17
-                      ? '✓ Compatible con Minecraft 1.17 - 1.20.4'
-                      : '✓ Compatible con Minecraft 1.12.2 & Mods'}
-                  </span>
-                </div>
-              </div>
-            ))}
-          </div>
-        )}
-      </div>
-
-      {/* Section 2: 1-Click Portable Eclipse Temurin Downloads */}
-      <div className="bg-nebula-900 border border-nebula-800 rounded-2xl p-5 shadow-md space-y-4">
-        <div className="flex items-center justify-between border-b border-nebula-800/80 pb-3">
-          <div className="flex items-center gap-2">
-            <Download className="w-4 h-4 text-nebula-cyber" />
-            <div>
-              <h2 className="text-sm font-bold text-white">Descargas Portables Eclipse Temurin (Adoptium)</h2>
-              <p className="text-[11px] text-slate-400">
-                Se instalan de forma aislada en Singularity sin modificar el PATH global de tu sistema.
-              </p>
-            </div>
-          </div>
-        </div>
-
-        <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
-          {TEMURIN_PRESETS.map((preset) => {
-            const isInstalled = hasJavaVersion(preset.majorVersion);
-            const isDownloading = downloadingVersion === preset.majorVersion;
-
-            return (
-              <div
-                key={preset.majorVersion}
-                className="p-4 rounded-xl bg-nebula-950 border border-nebula-800 flex flex-col justify-between hover:border-nebula-700 transition-all space-y-3"
-              >
-                <div>
-                  <div className="flex items-center justify-between mb-1.5">
-                    <div className="flex items-center gap-2">
-                      <span className="font-bold text-sm text-white font-mono">{preset.label}</span>
-                      <span className={`text-[10px] font-mono px-2 py-0.5 rounded border ${preset.badgeColor}`}>
-                        {preset.badge}
-                      </span>
-                    </div>
-                    {isInstalled && (
-                      <span className="text-[10px] font-mono font-bold text-emerald-400 flex items-center gap-1">
-                        <CheckCircle2 className="w-3 h-3" /> Instalado
+                    <span className="px-2 py-0.5 rounded-md bg-cyan-500/10 border border-cyan-500/20 text-[10px] font-mono text-cyan-300">
+                      {rt.versionString}
+                    </span>
+                    {rt.isPortable && (
+                      <span className="px-2 py-0.5 rounded-md bg-emerald-500/10 border border-emerald-500/20 text-[10px] font-mono text-emerald-300">
+                        Portable
                       </span>
                     )}
+                    <span className="text-[10px] font-mono text-slate-500">
+                      {rt.vendor}
+                    </span>
                   </div>
-
-                  <span className="text-[11px] font-semibold text-nebula-cyber block mb-1">
-                    {preset.recommendedFor}
-                  </span>
-                  <p className="text-xs text-slate-400 leading-relaxed">
-                    {preset.description}
+                  <p className="text-[11px] font-mono text-slate-400 truncate" title={rt.path}>
+                    {rt.path}
                   </p>
                 </div>
 
-                <button
-                  type="button"
-                  disabled={isDownloading || isInstalled}
-                  onClick={() => handleDownloadJava(preset.majorVersion)}
-                  className={`w-full py-2 px-3 rounded-lg text-xs font-bold font-mono flex items-center justify-center gap-2 transition-all ${
-                    isInstalled
-                      ? 'bg-nebula-850 text-slate-500 border border-nebula-800 cursor-default'
-                      : 'bg-nebula-cyber/15 hover:bg-nebula-cyber/25 text-nebula-cyber border border-nebula-cyber/40 shadow-sm hover:shadow-nebula-cyber/10 active:scale-[0.99]'
-                  }`}
+                <Button
+                  variant="ghost"
+                  size="xs"
+                  onClick={() => handleCopyPath(rt.path)}
+                  leftIcon={
+                    copiedPath === rt.path ? (
+                      <CheckCircle2 className="w-3.5 h-3.5 text-emerald-400" />
+                    ) : (
+                      <Copy className="w-3.5 h-3.5" />
+                    )
+                  }
                 >
-                  {isDownloading ? (
-                    <>
-                      <RotateCw className="w-3.5 h-3.5 animate-spin" />
-                      <span>Descargando Temurin JDK {preset.majorVersion}...</span>
-                    </>
-                  ) : isInstalled ? (
-                    <>
-                      <CheckCircle2 className="w-3.5 h-3.5" />
-                      <span>Disponible en Singularity</span>
-                    </>
-                  ) : (
-                    <>
+                  {copiedPath === rt.path ? 'Copiado' : 'Ruta'}
+                </Button>
+              </div>
+            ))}
+          </div>
+        ) : (
+          <div className="py-8 text-center text-xs text-slate-400 font-mono">
+            No se detectaron instalaciones de Java en el host. Descarga una versión de Eclipse Temurin abajo.
+          </div>
+        )}
+      </section>
+
+      {/* Section 2: Eclipse Temurin Downloads */}
+      <section className="eh-surface rounded-2xl p-5 space-y-4">
+        <div className="flex items-center justify-between border-b border-white/[0.06] pb-3">
+          <div className="flex items-center gap-2.5">
+            <Download className="w-4 h-4 text-emerald-400" />
+            <h2 className="text-sm font-semibold text-white">Descargas Oficiales Eclipse Temurin (Adoptium)</h2>
+          </div>
+          <span className="text-[11px] font-mono text-slate-400">Instalación aislada por Singularity</span>
+        </div>
+
+        <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-5 gap-3">
+          {TEMURIN_PRESETS.map((preset) => {
+            const installed = runtimes.some((r) => r.majorVersion === preset.version);
+            const isDownloading = downloadingVersion === preset.version;
+
+            return (
+              <div
+                key={preset.version}
+                className={`eh-recessed rounded-xl p-4 flex flex-col justify-between gap-3 ${
+                  preset.recommended ? 'border-cyan-500/25' : ''
+                }`}
+              >
+                <div className="space-y-1.5">
+                  <div className="flex items-center justify-between gap-2">
+                    <span className="text-sm font-semibold text-white font-mono tabular-nums">
+                      {preset.label}
+                    </span>
+                    <span
+                      className={`px-1.5 py-0.5 rounded text-[10px] font-mono ${
+                        preset.recommended
+                          ? 'bg-cyan-500/15 text-cyan-300 border border-cyan-500/25'
+                          : 'bg-white/[0.05] text-slate-400'
+                      }`}
+                    >
+                      {preset.tag}
+                    </span>
+                  </div>
+                  <p className="text-[11px] text-slate-400 leading-snug">{preset.mcRange}</p>
+                </div>
+
+                <Button
+                  variant={installed ? 'secondary' : preset.recommended ? 'primary' : 'secondary'}
+                  size="sm"
+                  loading={isDownloading}
+                  disabled={downloadingVersion !== null}
+                  onClick={() => handleDownloadJava(preset.version)}
+                  leftIcon={
+                    installed ? (
+                      <ShieldCheck className="w-3.5 h-3.5 text-emerald-400" />
+                    ) : (
                       <Download className="w-3.5 h-3.5" />
-                      <span>Descargar Portable (1-Clic)</span>
-                    </>
-                  )}
-                </button>
+                    )
+                  }
+                  className="w-full"
+                >
+                  {isDownloading
+                    ? 'Descargando...'
+                    : installed
+                    ? 'Reinstalar'
+                    : `Instalar Java ${preset.version}`}
+                </Button>
               </div>
             );
           })}
         </div>
-      </div>
+      </section>
 
-      {/* Section 3: Interactive JVM Flags Generator (Aikar's G1GC & ZGC) */}
-      <div className="bg-nebula-900 border border-nebula-800 rounded-2xl p-5 shadow-md space-y-4">
-        <div className="flex flex-wrap items-center justify-between gap-3 border-b border-nebula-800/80 pb-3">
-          <div className="flex items-center gap-2">
-            <Terminal className="w-4 h-4 text-nebula-accent" />
-            <div>
-              <h2 className="text-sm font-bold text-white">Generador Táctico de Flags JVM (Aikar's G1GC & ZGC)</h2>
-              <p className="text-[11px] text-slate-400">
-                Calcula los argumentos exactos de Garbage Collector para eliminar tirones de TPS según la memoria asignada.
-              </p>
+      {/* Section 3: JVM Flags Optimizer & Compatibility Matrix */}
+      <div className="grid grid-cols-1 xl:grid-cols-3 gap-6">
+        {/* JVM Flags Generator */}
+        <section className="xl:col-span-2 eh-surface rounded-2xl p-5 space-y-4">
+          <div className="flex flex-wrap items-center justify-between gap-3 border-b border-white/[0.06] pb-3">
+            <div className="flex items-center gap-2.5">
+              <Terminal className="w-4 h-4 text-cyan-400" />
+              <div>
+                <h2 className="text-sm font-semibold text-white">Generador de Flags JVM</h2>
+                <p className="text-[11px] text-slate-400">
+                  Configura el recolector de basura y la memoria asignada.
+                </p>
+              </div>
+            </div>
+
+            <SegmentedControl
+              options={[
+                { value: 'aikar', label: 'Aikar G1GC' },
+                { value: 'zgc', label: 'Generational ZGC' }
+              ]}
+              value={flagProfile}
+              onChange={(val) => setFlagProfile(val)}
+              size="sm"
+            />
+          </div>
+
+          {/* RAM Selector */}
+          <div className="flex flex-wrap items-center justify-between gap-3">
+            <span className="text-xs font-medium text-slate-300 flex items-center gap-1.5">
+              <Sparkles className="w-3.5 h-3.5 text-cyan-400" />
+              Memoria Heap Asignada (-Xms / -Xmx)
+            </span>
+            <div className="flex items-center gap-1.5">
+              {RAM_OPTIONS.map((gb) => (
+                <button
+                  key={gb}
+                  type="button"
+                  onClick={() => setRamGb(gb)}
+                  className={`px-3 py-1 rounded-lg text-xs font-mono tabular-nums transition-colors ${
+                    ramGb === gb
+                      ? 'bg-cyan-500/20 text-cyan-300 border border-cyan-500/35'
+                      : 'eh-recessed text-slate-400 hover:text-slate-200'
+                  }`}
+                >
+                  {gb} GB
+                </button>
+              ))}
             </div>
           </div>
 
-          <div className="flex items-center gap-2 font-mono text-xs">
-            <button
-              type="button"
-              onClick={() => setFlagProfile('aikar')}
-              className={`px-3 py-1 rounded-lg border transition-colors ${
-                flagProfile === 'aikar'
-                  ? 'bg-nebula-accent/20 text-nebula-accent border-nebula-accent/40 font-bold'
-                  : 'bg-nebula-950 text-slate-400 border-nebula-800 hover:text-white'
-              }`}
-            >
-              Aikar's G1GC
-            </button>
-            <button
-              type="button"
-              onClick={() => setFlagProfile('zgc')}
-              className={`px-3 py-1 rounded-lg border transition-colors ${
-                flagProfile === 'zgc'
-                  ? 'bg-nebula-cyber/20 text-nebula-cyber border-nebula-cyber/40 font-bold'
-                  : 'bg-nebula-950 text-slate-400 border-nebula-800 hover:text-white'
-              }`}
-            >
-              ZGC Generacional (Java 21+)
-            </button>
-          </div>
-        </div>
-
-        <div className="flex flex-wrap items-center justify-between gap-3">
-          <div className="flex items-center gap-2 text-xs font-mono">
-            <span className="text-slate-400">Memoria RAM:</span>
-            {[4, 6, 8, 12, 16].map((gb) => (
-              <button
-                key={gb}
-                type="button"
-                onClick={() => setFlagRamGb(gb)}
-                className={`px-2.5 py-1 rounded-lg border tabular-nums transition-colors ${
-                  flagRamGb === gb
-                    ? 'bg-nebula-800 text-white border-nebula-accent font-bold'
-                    : 'bg-nebula-950 text-slate-400 border-nebula-850 hover:text-slate-200'
-                }`}
+          {/* Generated Command Box */}
+          <div className="eh-recessed rounded-xl p-3.5 space-y-2.5">
+            <div className="flex items-center justify-between text-[10px] font-mono text-slate-500">
+              <span>{flagProfile === 'aikar' ? 'AIKAR FLAGS (G1GC)' : 'GENERATIONAL ZGC (JAVA 21+)'}</span>
+              <Button
+                variant="ghost"
+                size="xs"
+                onClick={handleCopyFlags}
+                leftIcon={
+                  copiedFlags ? (
+                    <CheckCircle2 className="w-3.5 h-3.5 text-emerald-400" />
+                  ) : (
+                    <Copy className="w-3.5 h-3.5" />
+                  )
+                }
               >
-                {gb} GB
-              </button>
+                {copiedFlags ? 'Copiado' : 'Copiar Flags'}
+              </Button>
+            </div>
+            <pre className="text-[11px] font-mono text-cyan-200/90 whitespace-pre-wrap break-all leading-relaxed select-all">
+              {jvmFlagsString}
+            </pre>
+          </div>
+        </section>
+
+        {/* Compatibility Matrix */}
+        <section className="eh-surface rounded-2xl p-5 space-y-4">
+          <div className="flex items-center gap-2.5 border-b border-white/[0.06] pb-3">
+            <Layers className="w-4 h-4 text-emerald-400" />
+            <h2 className="text-sm font-semibold text-white">Matriz de Compatibilidad</h2>
+          </div>
+
+          <div className="space-y-2.5">
+            {COMPATIBILITY_MATRIX.map((row) => (
+              <div key={row.mc} className="eh-recessed rounded-xl p-3 space-y-1">
+                <div className="flex items-center justify-between gap-2">
+                  <span className="text-xs font-semibold text-white font-mono tabular-nums">
+                    {row.mc}
+                  </span>
+                  <span className="px-2 py-0.5 rounded bg-emerald-500/10 border border-emerald-500/20 text-[10px] font-mono text-emerald-300">
+                    {row.java}
+                  </span>
+                </div>
+                <p className="text-[11px] text-slate-400">{row.notes}</p>
+              </div>
             ))}
           </div>
-
-          <button
-            type="button"
-            onClick={handleCopyFlags}
-            className="px-3.5 py-1.5 rounded-xl bg-nebula-accent hover:bg-emerald-400 text-slate-950 font-bold text-xs flex items-center gap-1.5 transition-all"
-          >
-            {copiedFlags ? <Check className="w-3.5 h-3.5" /> : <Copy className="w-3.5 h-3.5" />}
-            <span>{copiedFlags ? '¡Flags Copiados!' : 'Copiar Línea de Arranque'}</span>
-          </button>
-        </div>
-
-        <div className="p-3 rounded-xl bg-black/90 border border-nebula-850 font-mono text-[11px] text-emerald-400 break-all leading-relaxed select-all">
-          {generatedFlags}
-        </div>
-      </div>
-
-      {/* Section 4: Educational Compatibility Matrix */}
-      <div className="p-4 rounded-xl bg-nebula-950/70 border border-nebula-800 text-xs space-y-2">
-        <div className="flex items-center gap-2 font-bold text-slate-300">
-          <Info className="w-4 h-4 text-nebula-cyber" />
-          <span>Matriz de Compatibilidad Oficial Minecraft & Java</span>
-        </div>
-        <div className="grid grid-cols-1 sm:grid-cols-4 gap-2 text-[11px] font-mono pt-1">
-          <div className="p-2.5 rounded-lg bg-nebula-900 border border-nebula-850">
-            <span className="text-indigo-400 font-bold block">Minecraft 26.1 - 26.3+</span>
-            <span className="text-slate-400">Java 25 GA (64-bit)</span>
-          </div>
-          <div className="p-2.5 rounded-lg bg-nebula-900 border border-nebula-850">
-            <span className="text-emerald-400 font-bold block">Minecraft 1.20.5 - 1.21.4</span>
-            <span className="text-slate-400">Java 21 LTS (64-bit)</span>
-          </div>
-          <div className="p-2.5 rounded-lg bg-nebula-900 border border-nebula-850">
-            <span className="text-cyan-400 font-bold block">Minecraft 1.18 - 1.20.4</span>
-            <span className="text-slate-400">Java 17 LTS</span>
-          </div>
-          <div className="p-2.5 rounded-lg bg-nebula-900 border border-nebula-850">
-            <span className="text-amber-400 font-bold block">Minecraft 1.7.10 - 1.16.5</span>
-            <span className="text-slate-400">Java 8 LTS</span>
-          </div>
-        </div>
+        </section>
       </div>
     </div>
   );

@@ -1,6 +1,7 @@
 import React from 'react';
 import { Download, Package, Box, Layers, Database, ShieldAlert } from 'lucide-react';
 import { isClientOnlyMod } from '../utils/client-mod-filter.js';
+import { Button } from './ui/index.js';
 
 export interface CatalogItemData {
   id: string;
@@ -56,81 +57,78 @@ export const ContentCard: React.FC<ContentCardProps> = ({
     ? {
         label: item.projectType === 'plugin' ? 'PLUGIN + MOD' : 'MOD + PLUGIN',
         icon: Package,
-        color: 'text-emerald-300 bg-emerald-500/15 border-emerald-500/40'
+        color: 'text-emerald-300 bg-emerald-500/12 border-emerald-400/25'
       }
     : isDualModAndDatapack
     ? {
         label: item.projectType === 'datapack' ? 'DATAPACK + MOD' : 'MOD + DATAPACK',
         icon: Database,
-        color: 'text-amber-300 bg-amber-500/15 border-amber-500/40'
+        color: 'text-amber-300 bg-amber-500/12 border-amber-400/25'
       }
     : {
-        mod: { label: 'MOD', icon: Box, color: 'text-blue-400 bg-blue-500/10 border-blue-500/30' },
-        plugin: { label: 'PLUGIN', icon: Package, color: 'text-nebula-cyber bg-nebula-cyber/10 border-nebula-cyber/30' },
-        modpack: { label: 'MODPACK / PACK', icon: Layers, color: 'text-purple-400 bg-purple-500/10 border-purple-500/30' },
-        datapack: { label: 'DATAPACK', icon: Database, color: 'text-amber-400 bg-amber-500/10 border-amber-500/30' }
+        mod: { label: 'MOD', icon: Box, color: 'text-sky-300 bg-sky-500/10 border-sky-400/25' },
+        plugin: { label: 'PLUGIN', icon: Package, color: 'text-cyan-300 bg-cyan-500/10 border-cyan-400/25' },
+        modpack: { label: 'MODPACK', icon: Layers, color: 'text-purple-300 bg-purple-500/10 border-purple-400/25' },
+        datapack: { label: 'DATAPACK', icon: Database, color: 'text-amber-300 bg-amber-500/10 border-amber-400/25' }
       }[effectiveType] ?? {
         label: effectiveType.toUpperCase(),
         icon: Box,
-        color: 'text-slate-400 bg-slate-800 border-slate-700'
+        color: 'text-slate-300 bg-white/[0.05] border-white/[0.1]'
       };
 
   const TypeIcon = typeConfig.icon;
 
   return (
-    <div className="bg-nebula-900 border border-nebula-800 hover:border-nebula-700 rounded-xl p-4 shadow-sm hover:shadow-lg transition-all flex flex-col justify-between group">
+    <div className="eh-surface rounded-2xl p-4 hover:border-white/[0.16] hover:bg-white/[0.03] transition-[border-color,background-color] duration-150 flex flex-col justify-between group">
       <div>
-        {/* Header: Icon + Title + Type Badge */}
         <div className="flex items-start gap-3 mb-2.5">
           {item.iconUrl ? (
             <img
               src={item.iconUrl}
               alt={item.title}
-              className="w-10 h-10 rounded-lg object-cover bg-nebula-950 border border-nebula-800 shrink-0"
+              className="w-10 h-10 rounded-xl object-cover bg-black/40 border border-white/[0.08] shrink-0"
               onError={(e) => {
                 (e.target as HTMLImageElement).style.display = 'none';
               }}
             />
           ) : (
-            <div className="w-10 h-10 rounded-lg bg-nebula-950 border border-nebula-800 flex items-center justify-center text-nebula-purple shrink-0">
+            <div className="w-10 h-10 rounded-xl bg-black/40 border border-white/[0.08] flex items-center justify-center text-cyan-400 shrink-0">
               <TypeIcon className="w-5 h-5" />
             </div>
           )}
 
           <div className="flex-1 min-w-0">
             <div className="flex items-start justify-between gap-2">
-              <h4 className="text-xs font-bold text-slate-100 group-hover:text-nebula-accent transition-colors truncate">
+              <h4 className="text-xs font-semibold text-white group-hover:text-emerald-300 transition-colors truncate">
                 {item.title}
               </h4>
               <div className="flex items-center gap-1 shrink-0">
                 {isClientMod && (
-                  <span className="text-[9px] font-mono font-bold px-1.5 py-0.5 rounded border border-amber-500/40 text-amber-300 bg-amber-500/10 flex items-center gap-0.5">
+                  <span className="text-[9px] font-mono font-semibold px-1.5 py-0.5 rounded-md border border-amber-400/30 text-amber-300 bg-amber-500/10 flex items-center gap-0.5">
                     <ShieldAlert className="w-2.5 h-2.5 text-amber-400" />
                     <span>CLIENTE</span>
                   </span>
                 )}
-                <span className={`text-[9px] font-mono font-bold px-1.5 py-0.5 rounded border ${typeConfig.color}`}>
+                <span className={`text-[9px] font-mono font-semibold px-1.5 py-0.5 rounded-md border ${typeConfig.color}`}>
                   {typeConfig.label}
                 </span>
               </div>
             </div>
-            <span className="text-[10px] text-slate-400 block mt-0.5 font-mono">
-              por <span className="text-slate-300 font-semibold">{item.author}</span>
+            <span className="text-[11px] text-slate-400 block mt-0.5 font-mono truncate">
+              por <span className="text-slate-300">{item.author}</span>
             </span>
           </div>
         </div>
 
-        {/* Summary Description */}
         <p className="text-[11px] text-slate-400 leading-relaxed line-clamp-2 mb-3">
           {item.description}
         </p>
 
-        {/* Categories / Tags */}
         <div className="flex flex-wrap gap-1 mb-3">
           {item.categories.slice(0, 3).map((cat) => (
             <span
               key={cat}
-              className="text-[9px] px-1.5 py-0.5 rounded bg-nebula-950 text-slate-400 border border-nebula-850 font-mono"
+              className="text-[10px] px-1.5 py-0.5 rounded-md eh-recessed text-slate-400 font-mono"
             >
               #{cat}
             </span>
@@ -138,39 +136,34 @@ export const ContentCard: React.FC<ContentCardProps> = ({
         </div>
       </div>
 
-      {/* Footer: Downloads Counter + 1-Click Install Button */}
-      <div className="pt-3 border-t border-nebula-850 flex items-center justify-between">
-        <div className="flex items-center gap-1.5 text-[10px] font-mono tabular-nums text-slate-400">
+      <div className="pt-3 border-t border-white/[0.06] flex items-center justify-between gap-2">
+        <div className="flex items-center gap-1.5 text-[11px] font-mono tabular-nums text-slate-400">
           <Download className="w-3 h-3 text-slate-500" />
           <span>{formatDownloads(item.downloads)}</span>
-          <span className="text-[9px] px-1.5 py-0.2 rounded bg-nebula-950 border border-nebula-800 text-slate-500 uppercase">
+          <span className="text-[10px] px-1.5 py-0.2 rounded bg-white/[0.04] border border-white/[0.06] text-slate-500 uppercase">
             {item.providerId}
           </span>
         </div>
 
-        <button
-          onClick={() => onInstall(item)}
+        <Button
+          variant={isInstalled ? 'ghost' : item.projectType === 'modpack' ? 'primary' : 'secondary'}
+          size="xs"
           disabled={isInstalled}
-          className={`px-3 py-1.5 text-xs font-bold rounded-lg transition-all active:scale-[0.98] flex items-center gap-1.5 shadow-sm ${
-            isInstalled
-              ? 'bg-nebula-850 text-slate-500 border border-nebula-700 cursor-default'
-              : item.projectType === 'modpack'
-              ? 'bg-purple-600 hover:bg-purple-500 text-white shadow-purple-950/40 border border-purple-400/50'
-              : 'bg-nebula-purple/20 hover:bg-nebula-purple/30 text-purple-300 border border-purple-500/40 hover:text-white shadow-purple-950/20'
-          }`}
+          onClick={() => onInstall(item)}
+          leftIcon={
+            item.projectType === 'modpack' ? (
+              <Layers className="w-3.5 h-3.5" />
+            ) : (
+              <Download className="w-3.5 h-3.5 text-emerald-400" />
+            )
+          }
         >
-          {item.projectType === 'modpack' ? (
-            <>
-              <Layers className="w-3.5 h-3.5 text-purple-200" />
-              <span>Crear Servidor / Desplegar</span>
-            </>
-          ) : (
-            <>
-              <Download className="w-3.5 h-3.5" />
-              <span>{isInstalled ? 'Instalado' : '1-Clic Install'}</span>
-            </>
-          )}
-        </button>
+          {item.projectType === 'modpack'
+            ? 'Desplegar'
+            : isInstalled
+            ? 'Instalado'
+            : 'Instalar'}
+        </Button>
       </div>
     </div>
   );

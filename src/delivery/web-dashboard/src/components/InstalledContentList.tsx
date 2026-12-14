@@ -15,6 +15,7 @@ import {
 } from 'lucide-react';
 import { api } from '../services/api-client.js';
 import { useDialog } from '../context/DialogContext.js';
+import { Button, SegmentedControl } from './ui/index.js';
 
 interface UpdateVersionData {
   id: string;
@@ -82,21 +83,24 @@ export const InstalledContentList: React.FC<InstalledContentListProps> = ({
   const uploadButtonLabel = isVanillaEngine
     ? 'Subir Datapack (.zip)'
     : isPluginEngine
-    ? 'Subir Plugin (.jar) / Datapack (.zip)'
-    : 'Subir Mod (.jar) / Datapack (.zip)';
+    ? 'Subir Plugin (.jar) / .zip'
+    : 'Subir Mod (.jar) / .zip';
 
-  const fetchInstalled = useCallback(async (quiet = false) => {
-    if (!quiet) setIsRefreshing(true);
-    try {
-      const data = await api.get<ManifestResponse>(`/catalog/installed/${serverId}`);
-      setItems(data.installedItems || []);
-    } catch {
-      // ignore
-    } finally {
-      setIsLoading(false);
-      setIsRefreshing(false);
-    }
-  }, [serverId]);
+  const fetchInstalled = useCallback(
+    async (quiet = false) => {
+      if (!quiet) setIsRefreshing(true);
+      try {
+        const data = await api.get<ManifestResponse>(`/catalog/installed/${serverId}`);
+        setItems(data.installedItems || []);
+      } catch {
+        // ignore
+      } finally {
+        setIsLoading(false);
+        setIsRefreshing(false);
+      }
+    },
+    [serverId]
+  );
 
   useEffect(() => {
     fetchInstalled();
@@ -122,9 +126,7 @@ export const InstalledContentList: React.FC<InstalledContentListProps> = ({
     if (jarFiles.length > 0) targetFoldersDesc.push(`/${defaultFolder}`);
     if (zipFiles.length > 0) targetFoldersDesc.push('/datapacks');
 
-    setUploadStatus(
-      `Subiendo ${files.length} archivo(s) a ${targetFoldersDesc.join(' y ')}...`
-    );
+    setUploadStatus(`Subiendo ${files.length} archivo(s) a ${targetFoldersDesc.join(' y ')}...`);
 
     try {
       if (jarFiles.length > 0) {
@@ -138,7 +140,7 @@ export const InstalledContentList: React.FC<InstalledContentListProps> = ({
         await api.upload(`/servers/${serverId}/files/upload?path=datapacks`, zipData);
       }
 
-      const msg = `¡${files.length} archivo(s) instalado(s) en ${targetFoldersDesc.join(' y ')} con éxito!`;
+      const msg = `${files.length} archivo(s) instalado(s) en ${targetFoldersDesc.join(' y ')} con éxito.`;
       setUploadStatus(msg);
       toast(msg, 'success');
       await fetchInstalled(true);
@@ -159,9 +161,7 @@ export const InstalledContentList: React.FC<InstalledContentListProps> = ({
       confirmLabel: 'Desinstalar',
       variant: 'danger'
     });
-    if (!ok) {
-      return;
-    }
+    if (!ok) return;
 
     setIsDeleting(projectId);
     try {
@@ -259,7 +259,7 @@ export const InstalledContentList: React.FC<InstalledContentListProps> = ({
         });
         updatedCount++;
       } catch {
-        // continue remaining updates
+        // continue
       }
     }
     setUpdatesMap({});
@@ -297,9 +297,9 @@ export const InstalledContentList: React.FC<InstalledContentListProps> = ({
   const getIcon = (type: string) => {
     switch (type) {
       case 'mod':
-        return <Box className="w-4 h-4 text-blue-400" />;
+        return <Box className="w-4 h-4 text-sky-400" />;
       case 'plugin':
-        return <Package className="w-4 h-4 text-nebula-cyber" />;
+        return <Package className="w-4 h-4 text-cyan-400" />;
       case 'datapack':
         return <Database className="w-4 h-4 text-amber-400" />;
       default:
@@ -329,28 +329,25 @@ export const InstalledContentList: React.FC<InstalledContentListProps> = ({
           handleUploadFiles(e.dataTransfer.files);
         }
       }}
-      className={`bg-nebula-900 border rounded-xl p-6 shadow-md flex flex-col space-y-4 transition-all ${
-        isDragOver
-          ? 'border-nebula-accent bg-nebula-accent/5 ring-2 ring-nebula-accent/30'
-          : 'border-nebula-800'
+      className={`eh-surface rounded-2xl p-5 flex flex-col space-y-4 transition-[border-color,box-shadow] duration-150 ${
+        isDragOver ? 'border-emerald-400/60 ring-2 ring-emerald-400/20' : ''
       }`}
     >
-      <div className="flex flex-col sm:flex-row sm:items-center justify-between pb-3 border-b border-nebula-800 gap-3">
+      <div className="flex flex-col sm:flex-row sm:items-center justify-between pb-3 border-b border-white/[0.06] gap-3">
         <div>
-          <h3 className="text-sm font-bold text-slate-100 flex items-center gap-2">
-            <Package className="w-4 h-4 text-nebula-purple" />
-            <span>Mods, Plugins y Datapacks Instalados</span>
-            <span className="px-2 py-0.5 rounded text-[10px] font-mono tabular-nums bg-nebula-800 text-nebula-accent border border-nebula-700">
+          <h3 className="text-sm font-semibold text-white flex items-center gap-2">
+            <Package className="w-4 h-4 text-emerald-400" />
+            <span>Mods, Plugins y Datapacks</span>
+            <span className="px-2 py-0.5 rounded-full text-[10px] font-mono tabular-nums bg-white/[0.05] text-emerald-300 border border-white/[0.08]">
               {items.length} archivos
             </span>
           </h3>
           <p className="text-xs text-slate-400 mt-0.5">
-            Arrastra archivos <code className="text-nebula-cyber font-mono">.jar</code> o <code className="text-amber-300 font-mono">.zip</code> aquí o gestiona <code className="text-slate-300 font-mono">/{defaultFolder}</code> y <code className="text-slate-300 font-mono">/datapacks</code>.
+            Arrastra archivos <code className="text-cyan-300 font-mono">.jar</code> o <code className="text-amber-300 font-mono">.zip</code> aquí para instalar en <code className="text-slate-300 font-mono">/{defaultFolder}</code> o <code className="text-slate-300 font-mono">/datapacks</code>.
           </p>
         </div>
 
         <div className="flex flex-wrap items-center gap-2">
-          {/* Input para subir plugin / mod */}
           <input
             type="file"
             ref={fileInputRef}
@@ -365,66 +362,66 @@ export const InstalledContentList: React.FC<InstalledContentListProps> = ({
             }}
           />
 
-          <button
-            type="button"
+          <Button
+            variant="ghost"
+            size="sm"
             onClick={() => fetchInstalled()}
             disabled={isRefreshing}
-            className="p-1.5 rounded-lg bg-nebula-950 hover:bg-nebula-800 text-slate-400 hover:text-white border border-nebula-800 transition-colors"
             title="Re-escanear carpetas /mods y /plugins"
+            aria-label="Refrescar contenido"
           >
-            <RotateCw className={`w-4 h-4 ${isRefreshing ? 'animate-spin text-nebula-cyber' : ''}`} />
-          </button>
+            <RotateCw className={`w-4 h-4 ${isRefreshing ? 'animate-spin text-cyan-400' : ''}`} />
+          </Button>
 
-          <button
-            type="button"
+          <Button
+            variant="secondary"
+            size="sm"
             onClick={handleCheckUpdates}
             disabled={isCheckingUpdates || items.length === 0}
-            className="flex items-center gap-1.5 px-3 py-1.5 bg-nebula-950 hover:bg-nebula-800 text-nebula-cyber border border-nebula-cyber/30 text-xs font-semibold rounded-lg shadow-sm transition-all disabled:opacity-50"
-            title="Buscar nuevas versiones compatibles en Modrinth/CurseForge"
+            leftIcon={<ArrowUpCircle className={`w-3.5 h-3.5 text-cyan-400 ${isCheckingUpdates ? 'animate-pulse' : ''}`} />}
           >
-            <ArrowUpCircle className={`w-3.5 h-3.5 ${isCheckingUpdates ? 'animate-pulse' : ''}`} />
-            <span>{isCheckingUpdates ? 'Buscando...' : 'Buscar Actualizaciones'}</span>
-          </button>
+            {isCheckingUpdates ? 'Buscando...' : 'Buscar Actualizaciones'}
+          </Button>
 
           {Object.keys(updatesMap).length > 1 && (
-            <button
-              type="button"
+            <Button
+              variant="warning"
+              size="sm"
+              loading={isUpdatingAll}
+              leftIcon={<ArrowUpCircle className="w-3.5 h-3.5" />}
               onClick={handleUpdateAll}
-              disabled={isUpdatingAll}
-              className="flex items-center gap-1.5 px-3 py-1.5 bg-amber-500/20 hover:bg-amber-500/30 text-amber-300 border border-amber-500/40 text-xs font-semibold rounded-lg shadow-sm transition-all disabled:opacity-50"
             >
-              <ArrowUpCircle className="w-3.5 h-3.5" />
-              <span>{isUpdatingAll ? 'Actualizando...' : `Actualizar Todo (${Object.keys(updatesMap).length})`}</span>
-            </button>
+              {isUpdatingAll ? 'Actualizando...' : `Actualizar Todo (${Object.keys(updatesMap).length})`}
+            </Button>
           )}
 
-          <button
-            type="button"
+          <Button
+            variant="secondary"
+            size="sm"
+            loading={isUploading}
+            leftIcon={<Upload className="w-3.5 h-3.5 text-emerald-400" />}
             onClick={() => fileInputRef.current?.click()}
-            disabled={isUploading}
-            className="flex items-center gap-1.5 px-3 py-1.5 bg-emerald-500/15 hover:bg-emerald-500/25 text-emerald-400 border border-emerald-500/30 text-xs font-semibold rounded-lg shadow-sm transition-all disabled:opacity-50"
-            title={`Subir archivo .jar o .zip directamente a /${defaultFolder}`}
           >
-            <Upload className="w-3.5 h-3.5" />
-            <span>{uploadButtonLabel}</span>
-          </button>
+            {uploadButtonLabel}
+          </Button>
 
-          <button
+          <Button
+            variant="primary"
+            size="sm"
+            leftIcon={<Plus className="w-3.5 h-3.5" />}
             onClick={onExploreCatalog}
-            className="flex items-center gap-1.5 px-3 py-1.5 bg-nebula-purple hover:bg-purple-600 text-white text-xs font-semibold rounded-lg shadow-sm transition-all active:scale-[0.98]"
           >
-            <Plus className="w-3.5 h-3.5" />
-            <span>Instalar del Catálogo</span>
-          </button>
+            Explorar Catálogo
+          </Button>
         </div>
       </div>
 
       {uploadStatus && (
         <div
-          className={`p-3 rounded-lg text-xs flex items-center gap-2 ${
+          className={`p-3 rounded-xl text-xs flex items-center gap-2 animate-login-alert ${
             uploadStatus.startsWith('Error')
-              ? 'bg-rose-950/60 border border-rose-500/40 text-rose-200'
-              : 'bg-emerald-950/60 border border-emerald-500/40 text-emerald-200'
+              ? 'bg-rose-500/10 border border-rose-500/25 text-rose-200'
+              : 'bg-emerald-500/10 border border-emerald-400/25 text-emerald-200'
           }`}
         >
           {isUploading ? (
@@ -438,9 +435,8 @@ export const InstalledContentList: React.FC<InstalledContentListProps> = ({
         </div>
       )}
 
-      {/* Search & Filter Bar */}
       {items.length > 0 && (
-        <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-2.5">
+        <div className="flex flex-col md:flex-row md:items-center justify-between gap-2.5">
           <div className="relative flex-1 max-w-sm">
             <Search className="w-3.5 h-3.5 text-slate-500 absolute left-3 top-1/2 -translate-y-1/2 pointer-events-none" />
             <input
@@ -448,95 +444,83 @@ export const InstalledContentList: React.FC<InstalledContentListProps> = ({
               value={searchQuery}
               onChange={(e) => setSearchQuery(e.target.value)}
               placeholder="Filtrar archivo instalado (.jar)..."
-              className="w-full pl-8 pr-3 py-1.5 rounded-lg bg-nebula-950 border border-nebula-800 text-xs font-mono text-slate-200 placeholder-slate-500 focus:outline-none focus:border-nebula-accent"
+              className="w-full h-9 pl-8 pr-3 rounded-xl eh-recessed text-xs font-mono text-slate-200 placeholder-slate-500 focus:outline-none focus:border-emerald-400/50"
             />
           </div>
 
-          <div className="flex items-center gap-1 p-1 rounded-lg bg-nebula-950 border border-nebula-850 text-[11px] font-mono">
-            {[
-              { id: 'all' as const, label: 'Todos' },
-              { id: 'plugin' as const, label: 'Plugins' },
-              { id: 'mod' as const, label: 'Mods' },
-              { id: 'datapack' as const, label: 'Datapacks' },
-              { id: 'custom' as const, label: 'Subidos Manual' }
-            ].map((f) => (
-              <button
-                key={f.id}
-                type="button"
-                onClick={() => setTypeFilter(f.id)}
-                className={`px-2.5 py-1 rounded transition-colors ${
-                  typeFilter === f.id
-                    ? 'bg-nebula-800 text-white font-bold'
-                    : 'text-slate-400 hover:text-slate-200'
-                }`}
-              >
-                {f.label}
-              </button>
-            ))}
-          </div>
+          <SegmentedControl
+            size="sm"
+            value={typeFilter}
+            onChange={setTypeFilter}
+            options={[
+              { value: 'all', label: 'Todos' },
+              { value: 'plugin', label: 'Plugins' },
+              { value: 'mod', label: 'Mods' },
+              { value: 'datapack', label: 'Datapacks' },
+              { value: 'custom', label: 'Manual' }
+            ]}
+          />
         </div>
       )}
 
       {items.length === 0 ? (
-        <div className="py-12 text-center border border-dashed border-nebula-850 rounded-xl bg-nebula-950/40">
+        <div className="py-12 text-center border border-dashed border-white/[0.1] rounded-2xl bg-black/20">
           <Package className="w-8 h-8 text-slate-600 mx-auto mb-2" />
-          <h4 className="text-xs font-semibold text-slate-300">No hay contenido instalado</h4>
+          <h4 className="text-xs font-semibold text-slate-200">No hay contenido instalado</h4>
           <p className="text-[11px] text-slate-500 mt-1 max-w-sm mx-auto mb-4">
-            Arrastra y suelta tus archivos <code className="text-slate-300">.jar</code> aquí para subirlos a <code className="text-slate-300">/{defaultFolder}</code> o explora el Catálogo Singularity.
+            Arrastra tus archivos <code className="text-slate-300">.jar</code> aquí para subirlos a <code className="text-slate-300">/{defaultFolder}</code> o explora el Catálogo Singularity.
           </p>
-          <div className="flex items-center justify-center gap-3">
-            <button
+          <div className="flex items-center justify-center gap-2.5">
+            <Button
+              variant="secondary"
+              size="sm"
+              leftIcon={<Upload className="w-3.5 h-3.5 text-emerald-400" />}
               onClick={() => fileInputRef.current?.click()}
-              className="flex items-center gap-1.5 px-3.5 py-1.5 bg-emerald-500/20 hover:bg-emerald-500/30 text-emerald-300 text-xs font-medium rounded-lg border border-emerald-500/40 transition-colors"
             >
-              <Upload className="w-3.5 h-3.5" />
-              <span>{uploadButtonLabel}</span>
-            </button>
-            <button
-              onClick={onExploreCatalog}
-              className="px-3.5 py-1.5 bg-nebula-800 hover:bg-nebula-700 text-slate-200 text-xs font-medium rounded-lg border border-nebula-700 transition-colors"
-            >
-              Abrir Catálogo Singularity
-            </button>
+              {uploadButtonLabel}
+            </Button>
+            <Button variant="primary" size="sm" onClick={onExploreCatalog}>
+              Abrir Catálogo
+            </Button>
           </div>
         </div>
       ) : filteredItems.length === 0 ? (
-        <div className="py-8 text-center text-xs font-mono text-slate-500 border border-dashed border-nebula-850 rounded-xl">
-          No hay archivos que coincidan con el filtro "{searchQuery}".
+        <div className="py-8 text-center text-xs font-mono text-slate-500 border border-dashed border-white/[0.08] rounded-xl">
+          No hay archivos que coincidan con &ldquo;{searchQuery}&rdquo;.
         </div>
       ) : (
         <div className="space-y-2">
           {filteredItems.map((item) => (
             <div
               key={item.id}
-              className="flex items-center justify-between p-3 rounded-xl bg-nebula-950 border border-nebula-850 hover:border-nebula-700 transition-colors"
+              className="flex items-center justify-between p-3 rounded-xl eh-recessed hover:border-white/[0.15] transition-colors gap-3"
             >
               <div className="flex items-center gap-3 min-w-0">
-                <div className="p-2 rounded-lg bg-nebula-900 border border-nebula-800 shrink-0">
+                <div className="p-2 rounded-xl bg-white/[0.04] border border-white/[0.07] shrink-0">
                   {getIcon(item.projectType)}
                 </div>
                 <div className="min-w-0">
                   <div className="flex flex-wrap items-center gap-2">
-                    <span className="text-xs font-bold text-slate-200 font-mono truncate">
+                    <span className="text-xs font-semibold text-white font-mono truncate">
                       {item.fileName}
                     </span>
                     <span
-                      className={`text-[9px] font-mono px-1.5 py-0.2 rounded uppercase font-bold border ${
+                      className={`text-[10px] font-mono px-1.5 py-0.2 rounded-md uppercase font-medium border ${
                         item.destinationFolder === 'plugins' || item.projectType === 'plugin'
-                          ? 'bg-nebula-cyber/15 text-nebula-cyber border-nebula-cyber/30'
+                          ? 'bg-cyan-500/10 text-cyan-300 border-cyan-400/25'
                           : item.destinationFolder === 'datapacks' || item.projectType === 'datapack'
-                          ? 'bg-amber-500/15 text-amber-300 border-amber-500/30'
-                          : 'bg-blue-500/15 text-blue-300 border-blue-500/30'
+                          ? 'bg-amber-500/10 text-amber-300 border-amber-400/25'
+                          : 'bg-sky-500/10 text-sky-300 border-sky-400/25'
                       }`}
                     >
                       /{item.destinationFolder || defaultFolder}
                     </span>
                     {item.providerId === 'custom' ? (
-                      <span className="text-[10px] font-mono px-1.5 py-0.2 rounded bg-purple-500/20 text-purple-300 border border-purple-500/30">
+                      <span className="text-[10px] font-mono px-1.5 py-0.2 rounded-md bg-purple-500/15 text-purple-300 border border-purple-400/25">
                         Manual
                       </span>
                     ) : (
-                      <span className="text-[10px] font-mono tabular-nums px-1.5 py-0.2 rounded bg-nebula-850 text-slate-400 border border-nebula-800">
+                      <span className="text-[10px] font-mono tabular-nums px-1.5 py-0.2 rounded-md bg-white/[0.04] text-slate-400 border border-white/[0.07]">
                         v{item.versionNumber}
                       </span>
                     )}
@@ -546,38 +530,39 @@ export const InstalledContentList: React.FC<InstalledContentListProps> = ({
                   </div>
                   <span className="text-[10px] font-mono tabular-nums text-slate-500 block mt-0.5">
                     {item.providerId === 'custom'
-                      ? `Detectado en disco • ${new Date(item.installedAt).toLocaleString()}`
-                      : `Instalado desde catálogo • ${new Date(item.installedAt).toLocaleString()}`}
+                      ? `Detectado en disco · ${new Date(item.installedAt).toLocaleString()}`
+                      : `Instalado desde catálogo · ${new Date(item.installedAt).toLocaleString()}`}
                   </span>
                 </div>
               </div>
 
               <div className="flex items-center gap-1.5 shrink-0">
                 {updatesMap[item.projectId] && (
-                  <button
-                    type="button"
+                  <Button
+                    variant="warning"
+                    size="xs"
                     disabled={updatingId === item.projectId || isUpdatingAll}
+                    loading={updatingId === item.projectId}
+                    leftIcon={<ArrowUpCircle className="w-3.5 h-3.5" />}
                     onClick={() => handleUpdateItem(item, updatesMap[item.projectId]!)}
-                    title={`Actualizar a v${updatesMap[item.projectId]!.versionNumber}`}
-                    className="flex items-center gap-1 px-2.5 py-1.5 rounded-lg bg-amber-500/15 hover:bg-amber-500/25 text-amber-300 border border-amber-500/30 text-[11px] font-semibold transition-colors disabled:opacity-40"
                   >
-                    <ArrowUpCircle className="w-3.5 h-3.5" />
-                    <span>
-                      {updatingId === item.projectId
-                        ? 'Actualizando...'
-                        : `v${updatesMap[item.projectId]!.versionNumber}`}
-                    </span>
-                  </button>
+                    {updatingId === item.projectId
+                      ? 'Actualizando...'
+                      : `v${updatesMap[item.projectId]!.versionNumber}`}
+                  </Button>
                 )}
 
-                <button
+                <Button
+                  variant="ghost"
+                  size="xs"
                   disabled={isDeleting === item.projectId}
                   onClick={() => handleUninstall(item.projectId, item.fileName)}
                   title="Desinstalar y eliminar archivo"
-                  className="p-2 rounded-lg text-slate-500 hover:text-rose-400 hover:bg-rose-950/40 transition-colors disabled:opacity-40 shrink-0"
+                  aria-label="Desinstalar"
+                  className="hover:text-rose-300 hover:bg-rose-500/10"
                 >
                   <Trash2 className="w-4 h-4" />
-                </button>
+                </Button>
               </div>
             </div>
           ))}

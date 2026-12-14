@@ -447,32 +447,33 @@ export const PropertiesEditor: React.FC<PropertiesEditorProps> = ({
   return (
     <div className="space-y-5">
       {/* Top Action Bar with Dirty Status */}
-      <div className="bg-nebula-900 border border-nebula-800 rounded-xl p-4 flex flex-wrap items-center justify-between gap-4">
+      <div className="eh-surface rounded-2xl p-4 flex flex-wrap items-center justify-between gap-4">
         <div className="flex items-center gap-3">
-          <div className="p-2 rounded-lg bg-nebula-accent/10 border border-nebula-accent/20 text-nebula-accent">
-            <Sliders className="w-5 h-5" />
+          <div className="p-2 rounded-xl bg-emerald-500/10 border border-emerald-400/25 text-emerald-400">
+            <Sliders className="w-4 h-4" />
           </div>
           <div>
-            <h2 className="text-sm font-bold text-white flex items-center gap-2">
+            <h2 className="text-sm font-semibold text-white flex items-center gap-2">
               <span>Editor de server.properties</span>
               {hasUnsavedChanges && (
-                <span className="px-2 py-0.5 rounded text-[10px] font-bold bg-amber-500/20 text-amber-300 border border-amber-500/30 animate-pulse">
+                <span className="px-2 py-0.5 rounded-full text-[10px] font-mono bg-amber-500/15 text-amber-300 border border-amber-400/30">
                   Cambios sin guardar
                 </span>
               )}
             </h2>
-            <p className="text-xs text-slate-400">
-              Personaliza la configuración nativa del servidor Minecraft sin reiniciar manualmente archivos de texto.
+            <p className="text-xs text-slate-400 mt-0.5">
+              Personaliza la configuración nativa del servidor sin editar archivos manualmente.
             </p>
           </div>
         </div>
 
-        <div className="flex items-center gap-2.5">
+        <div className="flex items-center gap-2">
           {hasUnsavedChanges && (
             <button
+              type="button"
               onClick={handleReset}
               disabled={saving}
-              className="px-3 py-2 rounded-lg bg-nebula-800 hover:bg-nebula-750 text-slate-300 text-xs font-semibold flex items-center gap-1.5 transition-colors"
+              className="h-9 px-3 rounded-xl bg-white/[0.05] hover:bg-white/[0.09] border border-white/[0.08] text-slate-300 text-xs font-medium flex items-center gap-1.5 transition-colors cursor-pointer"
             >
               <RotateCcw className="w-3.5 h-3.5" />
               <span>Descartar</span>
@@ -480,25 +481,26 @@ export const PropertiesEditor: React.FC<PropertiesEditorProps> = ({
           )}
 
           <button
+            type="button"
             onClick={handleSave}
             disabled={saving || !hasUnsavedChanges}
-            className="px-4 py-2 rounded-lg bg-nebula-accent hover:bg-emerald-400 active:scale-[0.98] text-slate-950 font-bold text-xs flex items-center gap-2 shadow-lg shadow-nebula-accent/20 transition-all disabled:opacity-40 disabled:cursor-not-allowed"
+            className="h-9 px-4 rounded-xl eh-cta-primary bg-gradient-to-b from-emerald-300 to-emerald-400 hover:from-emerald-200 hover:to-emerald-300 active:scale-[0.98] text-[#040a08] font-semibold text-xs flex items-center gap-2 transition-[transform,background-color] duration-150 disabled:opacity-40 disabled:cursor-not-allowed cursor-pointer"
             title="Guardar server.properties (Ctrl+S)"
           >
             {saving ? (
-              <div className="w-4 h-4 border-2 border-slate-950 border-t-transparent rounded-full animate-spin" />
+              <div className="w-3.5 h-3.5 border-2 border-[#040a08] border-t-transparent rounded-full animate-spin" />
             ) : (
-              <Save className="w-4 h-4" />
+              <Save className="w-3.5 h-3.5" />
             )}
             <span>{saving ? 'Guardando...' : 'Guardar (Ctrl+S)'}</span>
           </button>
         </div>
       </div>
 
-      {/* 1-Click Tactical Presets Bar */}
-      <div className="p-3 rounded-xl bg-nebula-950/90 border border-nebula-850 flex flex-wrap items-center justify-between gap-2 text-xs">
-        <span className="text-[11px] font-mono text-slate-400 font-semibold">
-          Presets Tácticos 1-Clic:
+      {/* 1-Click Presets Bar */}
+      <div className="p-3 rounded-xl eh-recessed flex flex-wrap items-center justify-between gap-2 text-xs">
+        <span className="text-[11px] font-mono text-slate-400 font-medium">
+          Presets rápidos:
         </span>
         <div className="flex flex-wrap items-center gap-2">
           <button
@@ -511,9 +513,9 @@ export const PropertiesEditor: React.FC<PropertiesEditorProps> = ({
                 'sync-chunk-writes': false
               })
             }
-            className="px-2.5 py-1 rounded-lg bg-emerald-500/10 hover:bg-emerald-500/20 text-emerald-300 border border-emerald-500/30 font-mono text-[11px] transition-all active:scale-[0.98]"
+            className="px-2.5 py-1 rounded-lg bg-emerald-500/10 hover:bg-emerald-500/18 text-emerald-300 border border-emerald-400/25 font-mono text-[11px] transition-colors cursor-pointer"
           >
-            ⚡ Optimizar Anti-Lag (SMP)
+            Optimizar Anti-Lag (SMP)
           </button>
           <button
             type="button"
@@ -525,9 +527,9 @@ export const PropertiesEditor: React.FC<PropertiesEditorProps> = ({
                 'spawn-protection': 16
               })
             }
-            className="px-2.5 py-1 rounded-lg bg-nebula-cyber/10 hover:bg-nebula-cyber/20 text-nebula-cyber border border-nebula-cyber/30 font-mono text-[11px] transition-all active:scale-[0.98]"
+            className="px-2.5 py-1 rounded-lg bg-cyan-500/10 hover:bg-cyan-500/18 text-cyan-300 border border-cyan-400/25 font-mono text-[11px] transition-colors cursor-pointer"
           >
-            🛡️ Servidor Privado Seguro
+            Privado Seguro
           </button>
           <button
             type="button"
@@ -539,23 +541,23 @@ export const PropertiesEditor: React.FC<PropertiesEditorProps> = ({
                 'allow-flight': true
               })
             }
-            className="px-2.5 py-1 rounded-lg bg-purple-500/10 hover:bg-purple-500/20 text-purple-300 border border-purple-500/30 font-mono text-[11px] transition-all active:scale-[0.98]"
+            className="px-2.5 py-1 rounded-lg bg-purple-500/10 hover:bg-purple-500/18 text-purple-300 border border-purple-400/25 font-mono text-[11px] transition-colors cursor-pointer"
           >
-            🎨 Mundo Creativo / Builders
+            Mundo Creativo
           </button>
         </div>
       </div>
 
       {/* Notifications */}
       {successMessage && (
-        <div className="bg-emerald-950/40 border border-emerald-500/40 rounded-xl p-3 flex items-center gap-2.5 text-xs text-emerald-300">
+        <div className="bg-emerald-500/10 border border-emerald-400/25 rounded-xl p-3 flex items-center gap-2.5 text-xs text-emerald-200 animate-login-alert">
           <CheckCircle2 className="w-4 h-4 text-emerald-400 shrink-0" />
           <span>{successMessage}</span>
         </div>
       )}
 
       {error && (
-        <div className="bg-rose-950/40 border border-rose-500/40 rounded-xl p-3 flex items-center gap-2.5 text-xs text-rose-300">
+        <div className="bg-rose-500/10 border border-rose-500/25 rounded-xl p-3 flex items-center gap-2.5 text-xs text-rose-200 animate-login-alert">
           <AlertCircle className="w-4 h-4 text-rose-400 shrink-0" />
           <span>{error}</span>
         </div>
@@ -563,29 +565,30 @@ export const PropertiesEditor: React.FC<PropertiesEditorProps> = ({
 
       {/* Navigation Filter Tabs & Search Bar */}
       <div className="flex flex-col sm:flex-row items-stretch sm:items-center justify-between gap-3">
-        <div className="flex items-center gap-1.5 overflow-x-auto text-xs pb-1 sm:pb-0">
+        <div className="eh-recessed rounded-2xl p-1 flex items-center gap-1 overflow-x-auto no-scrollbar text-xs">
           {[
             { id: 'all' as const, label: 'Todo', icon: Sliders },
-            { id: 'motd' as const, label: 'MOTD & Presentación', icon: Swords },
+            { id: 'motd' as const, label: 'MOTD', icon: Swords },
             { id: 'gameplay' as const, label: 'Jugabilidad', icon: Shield },
-            { id: 'network' as const, label: 'Red y Conexión', icon: Radio },
+            { id: 'network' as const, label: 'Red', icon: Radio },
             { id: 'world' as const, label: 'Mundo', icon: Globe },
-            { id: 'advanced' as const, label: 'Avanzado & RCON', icon: Terminal },
-            { id: 'custom' as const, label: 'Otras Claves', icon: HelpCircle }
+            { id: 'advanced' as const, label: 'Avanzado', icon: Terminal },
+            { id: 'custom' as const, label: 'Otras', icon: HelpCircle }
           ].map((cat) => {
             const Icon = cat.icon;
             const isSelected = activeCategory === cat.id;
             return (
               <button
                 key={cat.id}
+                type="button"
                 onClick={() => setActiveCategory(cat.id)}
-                className={`flex items-center gap-1.5 px-3 py-1.5 rounded-lg font-medium transition-all whitespace-nowrap ${
+                className={`flex items-center gap-1.5 px-3 py-1.5 rounded-xl font-medium transition-colors whitespace-nowrap cursor-pointer ${
                   isSelected
-                    ? 'bg-nebula-800 text-nebula-accent border border-nebula-700 font-semibold'
-                    : 'text-slate-400 hover:text-slate-200 hover:bg-nebula-850'
+                    ? 'bg-white/[0.09] text-white border border-white/[0.12]'
+                    : 'text-slate-400 hover:text-slate-200 border border-transparent'
                 }`}
               >
-                <Icon className="w-3.5 h-3.5" />
+                <Icon className={`w-3.5 h-3.5 ${isSelected ? 'text-emerald-400' : ''}`} />
                 <span>{cat.label}</span>
               </button>
             );
@@ -593,23 +596,23 @@ export const PropertiesEditor: React.FC<PropertiesEditorProps> = ({
         </div>
 
         <div className="relative min-w-[200px]">
-          <Search className="w-3.5 h-3.5 absolute left-3 top-1/2 -translate-y-1/2 text-slate-500" />
+          <Search className="w-3.5 h-3.5 absolute left-3 top-1/2 -translate-y-1/2 text-slate-500 pointer-events-none" />
           <input
             type="text"
             value={searchFilter}
             onChange={(e) => setSearchFilter(e.target.value)}
             placeholder="Buscar propiedad..."
-            className="w-full pl-8 pr-3 py-1.5 rounded-lg bg-nebula-950 border border-nebula-800 text-slate-200 text-xs focus:outline-none focus:border-nebula-accent transition-colors"
+            className="w-full h-9 pl-8 pr-3 rounded-xl eh-recessed text-slate-200 text-xs focus:outline-none focus:border-emerald-400/60 transition-colors"
           />
         </div>
       </div>
 
-      {/* MOTD Designer Section (if activeCategory is 'all' or 'motd') */}
+      {/* MOTD Designer Section */}
       {(activeCategory === 'all' || activeCategory === 'motd') && (
-        <div className="bg-nebula-900 border border-nebula-800 rounded-xl p-5 space-y-3">
-          <div className="flex items-center gap-2 border-b border-nebula-800 pb-3">
-            <Swords className="w-4 h-4 text-nebula-accent" />
-            <h3 className="text-sm font-bold text-white">Diseñador Interactivo de MOTD</h3>
+        <div className="eh-surface rounded-2xl p-5 space-y-3">
+          <div className="flex items-center gap-2 border-b border-white/[0.06] pb-3">
+            <Swords className="w-4 h-4 text-emerald-400" />
+            <h3 className="text-sm font-semibold text-white">Diseñador Interactivo de MOTD</h3>
           </div>
           <MotdDesigner
             value={String(properties['motd'] ?? 'A Minecraft Server')}
@@ -621,16 +624,16 @@ export const PropertiesEditor: React.FC<PropertiesEditorProps> = ({
         </div>
       )}
 
-      {/* Curated Grid of Properties (Gameplay, Network, World, Advanced) */}
+      {/* Curated Grid of Properties */}
       {activeCategory !== 'motd' && activeCategory !== 'custom' && (
-        <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
+        <div className="grid grid-cols-1 md:grid-cols-2 gap-3.5">
           {filteredDefs.map((def) => {
             const currentValue = properties[def.key];
 
             return (
               <div
                 key={def.key}
-                className="bg-nebula-900 border border-nebula-800 rounded-xl p-4 flex flex-col justify-between gap-3 hover:border-nebula-700 transition-colors"
+                className="eh-surface rounded-2xl p-4 flex flex-col justify-between gap-3 hover:border-white/[0.15] transition-colors"
               >
                 <div>
                   <div className="flex items-center justify-between gap-2 mb-1">
@@ -640,11 +643,12 @@ export const PropertiesEditor: React.FC<PropertiesEditorProps> = ({
                   <p className="text-[11px] text-slate-400 leading-relaxed">{def.description}</p>
                 </div>
 
-                <div className="pt-2 border-t border-nebula-800/60">
+                <div className="pt-2.5 border-t border-white/[0.06]">
                   {def.type === 'boolean' && (
                     <div className="flex items-center justify-between">
                       <span className="text-xs text-slate-300">
-                        Estado: <strong className={currentValue ? 'text-emerald-400' : 'text-slate-500'}>
+                        Estado:{' '}
+                        <strong className={currentValue ? 'text-emerald-400' : 'text-slate-500'}>
                           {currentValue ? 'Habilitado' : 'Deshabilitado'}
                         </strong>
                       </span>
@@ -652,7 +656,7 @@ export const PropertiesEditor: React.FC<PropertiesEditorProps> = ({
                         type="button"
                         onClick={() => handleUpdate(def.key, !currentValue)}
                         className={`relative inline-flex h-5 w-10 shrink-0 cursor-pointer rounded-full border-2 border-transparent transition-colors duration-200 ease-in-out focus:outline-none ${
-                          currentValue ? 'bg-nebula-accent' : 'bg-nebula-750'
+                          currentValue ? 'bg-emerald-400' : 'bg-white/[0.12]'
                         }`}
                       >
                         <span
@@ -668,10 +672,10 @@ export const PropertiesEditor: React.FC<PropertiesEditorProps> = ({
                     <select
                       value={String(currentValue ?? def.options?.[0]?.value)}
                       onChange={(e) => handleUpdate(def.key, e.target.value)}
-                      className="w-full px-2.5 py-1.5 rounded-lg bg-nebula-950 border border-nebula-750 text-slate-200 text-xs focus:outline-none focus:border-nebula-accent"
+                      className="w-full h-9 px-2.5 rounded-xl eh-recessed text-slate-200 text-xs focus:outline-none focus:border-emerald-400/60"
                     >
                       {def.options?.map((opt) => (
-                        <option key={opt.value} value={opt.value}>
+                        <option key={opt.value} value={opt.value} className="bg-[#0b101a]">
                           {opt.label}
                         </option>
                       ))}
@@ -686,7 +690,7 @@ export const PropertiesEditor: React.FC<PropertiesEditorProps> = ({
                         max={def.max}
                         value={currentValue !== undefined ? Number(currentValue) : ''}
                         onChange={(e) => handleUpdate(def.key, parseInt(e.target.value, 10) || 0)}
-                        className="w-full px-3 py-1.5 rounded-lg bg-nebula-950 border border-nebula-750 text-slate-200 text-xs font-mono focus:outline-none focus:border-nebula-accent"
+                        className="w-full h-9 px-3 rounded-xl eh-recessed text-slate-200 text-xs font-mono tabular-nums focus:outline-none focus:border-emerald-400/60"
                       />
                       {def.min !== undefined && def.max !== undefined && (
                         <input
@@ -695,7 +699,7 @@ export const PropertiesEditor: React.FC<PropertiesEditorProps> = ({
                           max={def.max}
                           value={currentValue !== undefined ? Number(currentValue) : def.min}
                           onChange={(e) => handleUpdate(def.key, parseInt(e.target.value, 10))}
-                          className="w-28 accent-nebula-accent cursor-pointer"
+                          className="w-28 accent-emerald-400 cursor-pointer"
                         />
                       )}
                     </div>
@@ -707,13 +711,13 @@ export const PropertiesEditor: React.FC<PropertiesEditorProps> = ({
                         type={def.key.includes('password') && !showPasswords[def.key] ? 'password' : 'text'}
                         value={String(currentValue ?? '')}
                         onChange={(e) => handleUpdate(def.key, e.target.value)}
-                        className="w-full px-3 py-1.5 rounded-lg bg-nebula-950 border border-nebula-750 text-slate-200 text-xs font-mono focus:outline-none focus:border-nebula-accent"
+                        className="w-full h-9 px-3 rounded-xl eh-recessed text-slate-200 text-xs font-mono focus:outline-none focus:border-emerald-400/60"
                       />
                       {def.key.includes('password') && (
                         <button
                           type="button"
                           onClick={() => setShowPasswords((prev) => ({ ...prev, [def.key]: !prev[def.key] }))}
-                          className="absolute right-2.5 text-slate-400 hover:text-slate-200"
+                          className="absolute right-2.5 text-slate-400 hover:text-slate-200 cursor-pointer"
                           title={showPasswords[def.key] ? 'Ocultar contraseña' : 'Mostrar contraseña'}
                         >
                           {showPasswords[def.key] ? <EyeOff className="w-3.5 h-3.5" /> : <Eye className="w-3.5 h-3.5" />}
@@ -728,55 +732,53 @@ export const PropertiesEditor: React.FC<PropertiesEditorProps> = ({
         </div>
       )}
 
-      {/* Custom & Extra Properties Table (All remaining keys) */}
+      {/* Custom & Extra Properties Table */}
       {(activeCategory === 'all' || activeCategory === 'custom') && (
-        <div className="bg-nebula-900 border border-nebula-800 rounded-xl p-5 space-y-4">
-          <div className="flex items-center justify-between border-b border-nebula-800 pb-3">
+        <div className="eh-surface rounded-2xl p-5 space-y-4">
+          <div className="flex items-center justify-between border-b border-white/[0.06] pb-3">
             <div>
-              <h3 className="text-sm font-bold text-white flex items-center gap-2">
-                <span>Otras Propiedades y Claves Personalizadas</span>
-                <span className="px-2 py-0.5 rounded-full text-[10px] bg-nebula-800 text-slate-400">
+              <h3 className="text-sm font-semibold text-white flex items-center gap-2">
+                <span>Otras Propiedades</span>
+                <span className="px-2 py-0.5 rounded-full text-[10px] font-mono bg-white/[0.05] border border-white/[0.08] text-slate-400 tabular-nums">
                   {customProperties.length}
                 </span>
               </h3>
-              <p className="text-xs text-slate-400">
+              <p className="text-xs text-slate-400 mt-0.5">
                 Añade o modifica cualquier parámetro del motor Minecraft o de mods específicos.
               </p>
             </div>
           </div>
 
-          {/* Add custom property form */}
           <form onSubmit={handleAddCustomProperty} className="flex flex-wrap items-center gap-2 pt-1">
             <input
               type="text"
               placeholder="Nueva clave (ej. broadcast-rcon-to-ops)"
               value={newKey}
               onChange={(e) => setNewKey(e.target.value)}
-              className="flex-1 min-w-[200px] px-3 py-1.5 rounded-lg bg-nebula-950 border border-nebula-750 text-slate-200 text-xs font-mono focus:outline-none focus:border-nebula-accent"
+              className="flex-1 min-w-[200px] h-9 px-3 rounded-xl eh-recessed text-slate-200 text-xs font-mono focus:outline-none focus:border-emerald-400/60"
             />
             <input
               type="text"
               placeholder="Valor (ej. true, 123, texto)"
               value={newValue}
               onChange={(e) => setNewValue(e.target.value)}
-              className="flex-1 min-w-[150px] px-3 py-1.5 rounded-lg bg-nebula-950 border border-nebula-750 text-slate-200 text-xs font-mono focus:outline-none focus:border-nebula-accent"
+              className="flex-1 min-w-[150px] h-9 px-3 rounded-xl eh-recessed text-slate-200 text-xs font-mono focus:outline-none focus:border-emerald-400/60"
             />
             <button
               type="submit"
               disabled={!newKey.trim()}
-              className="px-3.5 py-1.5 rounded-lg bg-nebula-850 hover:bg-nebula-800 text-nebula-accent border border-nebula-700 font-semibold text-xs flex items-center gap-1.5 transition-colors disabled:opacity-50"
+              className="h-9 px-3.5 rounded-xl bg-white/[0.05] hover:bg-white/[0.09] text-emerald-300 border border-white/[0.09] font-medium text-xs flex items-center gap-1.5 transition-colors disabled:opacity-50 cursor-pointer"
             >
               <Plus className="w-3.5 h-3.5" />
               <span>Añadir Clave</span>
             </button>
           </form>
 
-          {/* List of custom properties */}
           {customProperties.length > 0 ? (
-            <div className="divide-y divide-nebula-800/60 max-h-96 overflow-y-auto pr-1">
+            <div className="divide-y divide-white/[0.06] max-h-96 overflow-y-auto pr-1">
               {customProperties.map(([key, val]) => (
                 <div key={key} className="py-2.5 flex items-center justify-between gap-3 text-xs">
-                  <div className="font-mono text-slate-300 font-semibold min-w-[180px] truncate">
+                  <div className="font-mono text-slate-300 font-medium min-w-[180px] truncate">
                     {key}
                   </div>
                   <div className="flex-1 max-w-sm">
@@ -790,13 +792,13 @@ export const PropertiesEditor: React.FC<PropertiesEditorProps> = ({
                         else if (/^-?\d+$/.test(raw)) handleUpdate(key, parseInt(raw, 10));
                         else handleUpdate(key, raw);
                       }}
-                      className="w-full px-2.5 py-1 rounded bg-nebula-950 border border-nebula-750 text-slate-200 font-mono text-xs focus:outline-none focus:border-nebula-accent"
+                      className="w-full h-8 px-2.5 rounded-lg eh-recessed text-slate-200 font-mono text-xs focus:outline-none focus:border-emerald-400/60"
                     />
                   </div>
                   <button
                     type="button"
                     onClick={() => handleDeleteProperty(key)}
-                    className="p-1.5 rounded text-slate-500 hover:text-rose-400 hover:bg-rose-500/10 transition-colors"
+                    className="p-1.5 rounded-lg text-slate-500 hover:text-rose-300 hover:bg-rose-500/10 transition-colors cursor-pointer"
                     title={`Eliminar propiedad ${key}`}
                   >
                     <Trash2 className="w-3.5 h-3.5" />
