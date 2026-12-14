@@ -1,4 +1,4 @@
-import React, { useState, useEffect, useCallback, useRef } from 'react';
+import React, { useState, useEffect, useCallback, useRef, Suspense, lazy } from 'react';
 import {
   ArrowLeft,
   Play,
@@ -26,11 +26,12 @@ import type { ServerInstanceData } from '../components/ServerCard.js';
 import { ConsoleTerminal } from '../components/ConsoleTerminal.js';
 import { PlayerManager, type PlayerData } from '../components/PlayerManager.js';
 import { CrashAlertBanner, type CrashDiagnosticData } from '../components/CrashAlertBanner.js';
-import { InstalledContentList } from '../components/InstalledContentList.js';
-import { PropertiesEditor } from '../components/PropertiesEditor.js';
-import { FileManager } from '../components/FileManager.js';
-import { BackupManager } from '../components/BackupManager.js';
-import { TaskScheduler } from '../components/TaskScheduler.js';
+
+const InstalledContentList = lazy(() => import('../components/InstalledContentList.js').then((m) => ({ default: m.InstalledContentList })));
+const PropertiesEditor = lazy(() => import('../components/PropertiesEditor.js').then((m) => ({ default: m.PropertiesEditor })));
+const FileManager = lazy(() => import('../components/FileManager.js').then((m) => ({ default: m.FileManager })));
+const BackupManager = lazy(() => import('../components/BackupManager.js').then((m) => ({ default: m.BackupManager })));
+const TaskScheduler = lazy(() => import('../components/TaskScheduler.js').then((m) => ({ default: m.TaskScheduler })));
 
 interface ServerDetailPageProps {
   serverId: string;
@@ -572,7 +573,14 @@ export const ServerDetailPage: React.FC<ServerDetailPageProps> = ({
 
       {/* Tab Panels */}
       <div className="flex-1 min-h-0 overflow-hidden">
-        {activeTab === 'console' && (
+        <Suspense
+          fallback={
+            <div className="h-full flex items-center justify-center text-xs font-mono text-slate-500">
+              Cargando módulo...
+            </div>
+          }
+        >
+          {activeTab === 'console' && (
           <div className="grid grid-cols-1 lg:grid-cols-4 gap-3 h-full min-h-0">
             {/* Main Interactive Terminal View (3 Cols) */}
             <div className="lg:col-span-3 h-full min-h-0 flex flex-col">
@@ -669,6 +677,7 @@ export const ServerDetailPage: React.FC<ServerDetailPageProps> = ({
             <TaskScheduler serverId={server.id} />
           </div>
         )}
+        </Suspense>
       </div>
     </div>
   );

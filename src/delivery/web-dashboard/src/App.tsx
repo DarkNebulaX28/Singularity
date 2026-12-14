@@ -1,19 +1,20 @@
-import React, { useState, useEffect } from 'react';
+import React, { useState, useEffect, Suspense, lazy } from 'react';
 import { useAuth } from './context/AuthContext.js';
 import { api } from './services/api-client.js';
 import { Header } from './components/Header.js';
 import { Sidebar, type NavTab } from './components/Sidebar.js';
 import { CommandPalette } from './components/CommandPalette.js';
 import { Dashboard } from './pages/Dashboard.js';
-import { ServerDetailPage } from './pages/ServerDetailPage.js';
-import { CatalogExplorer } from './pages/CatalogExplorer.js';
 import { LoginPage } from './pages/LoginPage.js';
 import { UserProfileModal } from './components/UserProfileModal.js';
 import { ConnectionSwitcherModal } from './components/ConnectionSwitcherModal.js';
-import { UsersManagementPage } from './pages/UsersManagementPage.js';
-import { JavaManagerPage } from './pages/JavaManagerPage.js';
-import { SettingsPage } from './pages/SettingsPage.js';
 import type { ServerInstanceData } from './components/ServerCard.js';
+
+const ServerDetailPage = lazy(() => import('./pages/ServerDetailPage.js').then((m) => ({ default: m.ServerDetailPage })));
+const CatalogExplorer = lazy(() => import('./pages/CatalogExplorer.js').then((m) => ({ default: m.CatalogExplorer })));
+const UsersManagementPage = lazy(() => import('./pages/UsersManagementPage.js').then((m) => ({ default: m.UsersManagementPage })));
+const JavaManagerPage = lazy(() => import('./pages/JavaManagerPage.js').then((m) => ({ default: m.JavaManagerPage })));
+const SettingsPage = lazy(() => import('./pages/SettingsPage.js').then((m) => ({ default: m.SettingsPage })));
 import {
   Orbit,
   Terminal,
@@ -127,49 +128,57 @@ export const App: React.FC = () => {
           )}
 
           {/* Tab Views */}
-          {currentTab === 'servers' && (
-            selectedServer ? (
-              <ServerDetailPage
-                serverId={selectedServer.id}
-                onBack={() => setSelectedServer(null)}
-                onNavigateToCatalog={() => {
-                  const isPluginLoader = ['paper', 'purpur', 'spigot', 'bukkit'].includes(
-                    selectedServer.loader.toLowerCase()
-                  );
-                  setCatalogTargetServerId(selectedServer.id);
-                  setCatalogDefaultType(isPluginLoader ? 'plugin' : 'mod');
-                  setSelectedServer(null);
-                  setCurrentTab('catalog');
-                }}
+          <Suspense
+            fallback={
+              <div className="flex-1 flex items-center justify-center text-xs font-mono text-slate-500">
+                Cargando vista...
+              </div>
+            }
+          >
+            {currentTab === 'servers' && (
+              selectedServer ? (
+                <ServerDetailPage
+                  serverId={selectedServer.id}
+                  onBack={() => setSelectedServer(null)}
+                  onNavigateToCatalog={() => {
+                    const isPluginLoader = ['paper', 'purpur', 'spigot', 'bukkit'].includes(
+                      selectedServer.loader.toLowerCase()
+                    );
+                    setCatalogTargetServerId(selectedServer.id);
+                    setCatalogDefaultType(isPluginLoader ? 'plugin' : 'mod');
+                    setSelectedServer(null);
+                    setCurrentTab('catalog');
+                  }}
+                />
+              ) : (
+                <Dashboard
+                  onSelectServer={(srv) => setSelectedServer(srv)}
+                  onOpenWizard={() => setIsCreateWizardOpen(true)}
+                  isWizardOpen={isCreateWizardOpen}
+                  onCloseWizard={() => setIsCreateWizardOpen(false)}
+                />
+              )
+            )}
+
+            {currentTab === 'catalog' && (
+              <CatalogExplorer
+                defaultServerId={catalogTargetServerId}
+                defaultProjectType={catalogDefaultType}
               />
-            ) : (
-              <Dashboard
-                onSelectServer={(srv) => setSelectedServer(srv)}
-                onOpenWizard={() => setIsCreateWizardOpen(true)}
-                isWizardOpen={isCreateWizardOpen}
-                onCloseWizard={() => setIsCreateWizardOpen(false)}
-              />
-            )
-          )}
+            )}
 
-          {currentTab === 'catalog' && (
-            <CatalogExplorer
-              defaultServerId={catalogTargetServerId}
-              defaultProjectType={catalogDefaultType}
-            />
-          )}
+            {currentTab === 'users' && (
+              <UsersManagementPage />
+            )}
 
-          {currentTab === 'users' && (
-            <UsersManagementPage />
-          )}
+            {currentTab === 'java' && (
+              <JavaManagerPage />
+            )}
 
-          {currentTab === 'java' && (
-            <JavaManagerPage />
-          )}
-
-          {currentTab === 'settings' && (
-            <SettingsPage onOpenProfileModal={(tab) => openProfileModal(tab || 'profile')} />
-          )}
+            {currentTab === 'settings' && (
+              <SettingsPage onOpenProfileModal={(tab) => openProfileModal(tab || 'profile')} />
+            )}
+          </Suspense>
         </main>
       </div>
 
