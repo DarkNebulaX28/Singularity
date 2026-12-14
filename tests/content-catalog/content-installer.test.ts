@@ -395,4 +395,81 @@ describe('ContentInstallerService', () => {
 
     await expect(installer.install(request)).rejects.toThrow(/SSRF/);
   });
+
+  it('should automatically resolve and install required Modrinth dependencies', async () => {
+    await fs.writeFile(
+      path.join(instanceDir, 'singularity-instance.json'),
+      JSON.stringify({ loader: 'fabric', gameVersion: '1.21.4' })
+    );
+
+    const modBytes = Buffer.from('sodium-extra-bytes');
+    const depBytes = Buffer.from('fabric-api-dep-bytes');
+
+    globalThis.fetch = vi
+      .fn()
+      // 1. Download primary mod
+      .mockResolvedValueOnce({
+        ok: true,
+        status: 200,
+        body: createMockStream(modBytes)
+      } as unknown as Response)
+      // 2. Lookup primary mod version dependencies
+      .mockResolvedValueOnce({
+        ok: true,
+        status: 200,
+        json: async () => ({
+          dependencies: [{ project_id: 'fabric-api', version_id: 'ver_fapi', dependency_type: 'required' }]
+        })
+      } as unknown as Response)
+      // 3. Lookup dependency version details
+      .mockResolvedValueOnce({
+        ok: true,
+        status: 200,
+        json: async () => ({
+          id: 'ver_fapi',
+          project_id: 'fabric-api',
+          version_number: '0.110.0',
+          files: [
+            {
+              url: 'https://cdn.modrinth.com/data/fabric-api/fabric-api-0.110.0.jar',
+              filename: 'fabric-api-0.110.0.jar',
+              primary: true,
+              hashes: { sha1: createHash('sha1').update(depBytes).digest('hex') }
+            }
+          ]
+        })
+      } as unknown as Response)
+      // 4. Download dependency jar
+      .mockResolvedValueOnce({
+        ok: true,
+        status: 200,
+        body: createMockStream(depBytes)
+      } as unknown as Response)
+      // 5. Dependency version dependencies lookup (empty)
+      .mockResolvedValueOnce({
+        ok: true,
+        status: 200,
+        json: async () => ({ dependencies: [] })
+      } as unknown as Response);
+
+    const request: InstallContentRequest = {
+      instanceId,
+      providerId: 'modrinth',
+      projectId: 'lithium',
+      projectType: 'mod',
+      versionId: 'ver_lithium',
+      versionNumber: '0.14.0',
+      fileName: 'lithium-fabric-0.14.0.jar',
+      downloadUrl: 'https://cdn.modrinth.com/data/lithium/lithium-fabric-0.14.0.jar',
+      hashes: { sha1: createHash('sha1').update(modBytes).digest('hex') }
+    };
+
+    await installer.install(request);
+
+    const manifest = await installer.getManifest(instanceId);
+    expect(manifest.installedItems.some((i) => i.projectId === 'lithium')).toBe(true);
+    expect(manifest.installedItems.some((i) => i.projectId === 'fabric-api')).toBe(true);
+    const depExists = await fs.access(path.join(instanceDir, 'mods', 'fabric-api-0.110.0.jar')).then(() => true).catch(() => false);
+    expect(depExists).toBe(true);
+  });
 });

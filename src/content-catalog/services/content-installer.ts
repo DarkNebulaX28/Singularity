@@ -320,12 +320,104 @@ export class ContentInstallerService {
     await fs.writeFile(manifestPath, JSON.stringify(manifest, null, 2), 'utf8');
   }
 
-  async install(request: InstallContentRequest): Promise<InstalledItem> {
+  private async resolveAndInstallModrinthDependencies(
+    parentRequest: InstallContentRequest,
+    serverLoader: string | null,
+    visitedProjects: Set<string>,
+    depth: number
+  ): Promise<void> {
+    try {
+      const versionUrl = `https://api.modrinth.com/v2/version/${encodeURIComponent(parentRequest.versionId)}`;
+      const res = await safeFetch(versionUrl);
+      if (!res.ok || typeof (res as { json?: unknown }).json !== 'function') return;
+
+      const versionData = (await res.json()) as {
+        dependencies?: Array<{
+          version_id?: string | null;
+          project_id?: string | null;
+          dependency_type?: string;
+        }>;
+      };
+
+      const requiredDeps = (versionData.dependencies || []).filter(
+        (d) => d.dependency_type === 'required' && (d.project_id || d.version_id)
+      );
+      if (requiredDeps.length === 0) return;
+
+      const currentManifest = await this.getStoredManifest(parentRequest.instanceId);
+      const installedProjectIds = new Set(currentManifest.installedItems.map((i) => i.projectId));
+
+      for (const dep of requiredDeps) {
+        const depProjectId = dep.project_id || undefined;
+        if (depProjectId && (visitedProjects.has(depProjectId) || installedProjectIds.has(depProjectId))) {
+          continue;
+        }
+
+        let depVersion: {
+          id: string;
+          project_id: string;
+          version_number: string;
+          files: Array<{ url: string; filename: string; primary?: boolean; hashes?: { sha1?: string; sha512?: string } }>;
+        } | null = null;
+
+        if (dep.version_id) {
+          const depVerRes = await safeFetch(`https://api.modrinth.com/v2/version/${encodeURIComponent(dep.version_id)}`);
+          if (depVerRes.ok && typeof (depVerRes as { json?: unknown }).json === 'function') {
+            depVersion = (await depVerRes.json()) as typeof depVersion;
+          }
+        } else if (depProjectId) {
+          const loadersParam = serverLoader ? `?loaders=${encodeURIComponent(JSON.stringify([serverLoader]))}` : '';
+          const depProjRes = await safeFetch(
+            `https://api.modrinth.com/v2/project/${encodeURIComponent(depProjectId)}/version${loadersParam}`
+          );
+          if (depProjRes.ok && typeof (depProjRes as { json?: unknown }).json === 'function') {
+            const list = (await depProjRes.json()) as Array<NonNullable<typeof depVersion>>;
+            depVersion = list[0] ?? null;
+          }
+        }
+
+        if (!depVersion || visitedProjects.has(depVersion.project_id) || installedProjectIds.has(depVersion.project_id)) {
+          continue;
+        }
+
+        const file =
+          depVersion.files?.find((f) => f.primary) ??
+          depVersion.files?.[0];
+        if (!file?.url || !file?.filename) continue;
+
+        await this.install(
+          {
+            instanceId: parentRequest.instanceId,
+            providerId: 'modrinth',
+            projectId: depVersion.project_id,
+            projectType: parentRequest.projectType,
+            versionId: depVersion.id,
+            versionNumber: depVersion.version_number,
+            fileName: file.filename,
+            downloadUrl: file.url,
+            hashes: file.hashes
+          },
+          visitedProjects,
+          depth + 1
+        );
+        installedProjectIds.add(depVersion.project_id);
+      }
+    } catch {
+      // Non-fatal: dependency resolution should never break primary install when offline/mocked
+    }
+  }
+
+  async install(
+    request: InstallContentRequest,
+    visitedProjects: Set<string> = new Set(),
+    depth: number = 0
+  ): Promise<InstalledItem> {
     const safeFileName = path.basename(request.fileName.trim());
     if (!safeFileName || safeFileName === '.' || safeFileName === '..') {
       throw new Error('Nombre de archivo inválido para instalación.');
     }
     const safeDownloadUrl = validateSafeDownloadUrl(request.downloadUrl);
+    visitedProjects.add(request.projectId);
     let sanitizedRequest: InstallContentRequest = {
       ...request,
       fileName: safeFileName,
@@ -624,6 +716,10 @@ export class ContentInstallerService {
       installedItems: filtered,
       updatedAt: new Date().toISOString()
     });
+
+    if (sanitizedRequest.providerId === 'modrinth' && depth < 2 && sanitizedRequest.versionId) {
+      await this.resolveAndInstallModrinthDependencies(sanitizedRequest, serverLoader, visitedProjects, depth);
+    }
 
     return installedItem;
   }
