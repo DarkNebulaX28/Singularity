@@ -2,6 +2,8 @@ import type { FastifyPluginAsync } from 'fastify';
 import type { IContentProvider } from '../../../content-catalog/providers/content-provider.interface.js';
 import type { CurseForgeProvider } from '../../../content-catalog/providers/curseforge-provider.js';
 import type { ContentInstallerService } from '../../../content-catalog/services/content-installer.js';
+import { UpdateCheckerService } from '../../../content-catalog/services/update-checker.js';
+import type { ServerLifecycleService } from '../../../servers/services/server-lifecycle.js';
 import type { AuthService } from '../../../auth-identity/services/auth-service.js';
 import { createAuthHook, requireRole, hasServerAccess } from '../middleware/auth-hook.js';
 import type {
@@ -14,10 +16,12 @@ export interface CatalogRoutesOptions {
   providers: Map<string, IContentProvider>;
   installer: ContentInstallerService;
   authService: AuthService;
+  serverLifecycle?: ServerLifecycleService;
 }
 
 export const catalogRoutes: FastifyPluginAsync<CatalogRoutesOptions> = async (fastify, opts) => {
-  const { providers, installer, authService } = opts;
+  const { providers, installer, authService, serverLifecycle } = opts;
+  const updateChecker = new UpdateCheckerService(providers, installer);
   const authenticate = createAuthHook(authService);
 
   fastify.addHook('preHandler', authenticate);
@@ -155,6 +159,25 @@ export const catalogRoutes: FastifyPluginAsync<CatalogRoutesOptions> = async (fa
     }
     const manifest = await installer.getManifest(request.params.instanceId);
     return reply.status(200).send(manifest);
+  });
+
+  // Check available 1-click updates for installed catalog items
+  fastify.get<{
+    Params: { instanceId: string };
+  }>('/updates/:instanceId', async (request, reply) => {
+    if (!hasServerAccess(request.user, request.params.instanceId)) {
+      return reply.status(403).send({ error: 'Acceso denegado: No tienes permisos sobre este servidor' });
+    }
+    const instance = serverLifecycle ? await serverLifecycle.getInstance(request.params.instanceId) : null;
+    const updates = await updateChecker.checkUpdates(
+      request.params.instanceId,
+      instance?.gameVersion,
+      instance?.loader
+    );
+    return reply.status(200).send({
+      instanceId: request.params.instanceId,
+      updates
+    });
   });
 
   // Install content item (OPERATOR, ADMIN)
