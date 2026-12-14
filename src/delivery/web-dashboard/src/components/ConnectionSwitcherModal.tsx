@@ -1,6 +1,7 @@
 import React, { useState, useEffect, useCallback } from 'react';
 import type { ServerConnectionProfile } from '../types/desktop.js';
 import { useDialog } from '../context/DialogContext.js';
+import { Button, ModalShell, StatusPill } from './ui/index.js';
 import {
   Cloud,
   Monitor,
@@ -46,7 +47,6 @@ export const ConnectionSwitcherModal: React.FC<ConnectionSwitcherModalProps> = (
   const [isSwitching, setIsSwitching] = useState<string | null>(null);
   const [error, setError] = useState<string | null>(null);
 
-  // Add / Edit form state
   const [isFormOpen, setIsFormOpen] = useState(false);
   const [editingId, setEditingId] = useState<string | null>(null);
   const [formName, setFormName] = useState('');
@@ -93,20 +93,25 @@ export const ConnectionSwitcherModal: React.FC<ConnectionSwitcherModalProps> = (
     }
   }, []);
 
-  const pingAll = useCallback((list: ServerConnectionProfile[]) => {
-    list.forEach((p) => {
-      testProfileLatency(p);
-    });
-  }, [testProfileLatency]);
+  const pingAll = useCallback(
+    (list: ServerConnectionProfile[]) => {
+      list.forEach((p) => {
+        testProfileLatency(p);
+      });
+    },
+    [testProfileLatency]
+  );
 
   const loadConnections = useCallback(async () => {
     if (!isElectron || !window.singularityDesktop) {
-      // Browser fallback demo profiles
       const demoProfiles: ServerConnectionProfile[] = [
         {
           id: 'browser-current',
           name: 'Entorno Web Actual',
-          type: window.location.hostname === '127.0.0.1' || window.location.hostname === 'localhost' ? 'local' : 'remote',
+          type:
+            window.location.hostname === '127.0.0.1' || window.location.hostname === 'localhost'
+              ? 'local'
+              : 'remote',
           url: window.location.origin,
           sftpHost: window.location.hostname,
           sftpPort: 2022,
@@ -115,6 +120,7 @@ export const ConnectionSwitcherModal: React.FC<ConnectionSwitcherModalProps> = (
       ];
       setProfiles(demoProfiles);
       setActiveProfile(demoProfiles[0] || null);
+      pingAll(demoProfiles);
       return;
     }
 
@@ -208,7 +214,6 @@ export const ConnectionSwitcherModal: React.FC<ConnectionSwitcherModalProps> = (
         await window.singularityDesktop.saveConnection(payload);
         await loadConnections();
       } else {
-        // Fallback in-memory
         const updated = [...profiles];
         const existingIdx = updated.findIndex((x) => x.id === editingId);
         const item: ServerConnectionProfile = {
@@ -258,311 +263,274 @@ export const ConnectionSwitcherModal: React.FC<ConnectionSwitcherModalProps> = (
     }
   };
 
-  if (!isOpen) return null;
-
   return (
-    <div className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-black/70 backdrop-blur-sm animate-in fade-in select-none">
-      <div className="w-full max-w-xl bg-nebula-900 border border-nebula-800 rounded-2xl shadow-2xl overflow-hidden flex flex-col max-h-[90vh]">
-        {/* Header */}
-        <div className="px-6 py-4 border-b border-nebula-800 flex items-center justify-between bg-nebula-950/60">
-          <div className="flex items-center gap-3">
-            <div className="p-2 rounded-xl bg-nebula-cyber/15 border border-nebula-cyber/30 text-nebula-cyber">
-              <Radio className="w-5 h-5 animate-pulse" />
-            </div>
-            <div>
-              <h3 className="text-base font-bold text-slate-100 flex items-center gap-2">
-                Conexiones & Servidores Singularity
-                {isElectron && (
-                  <span className="text-[10px] font-mono px-2 py-0.5 rounded-full bg-nebula-accent/20 border border-nebula-accent/40 text-nebula-accent">
-                    Desktop Native
-                  </span>
-                )}
-              </h3>
-              <p className="text-xs text-slate-400">
-                Cambia entre tu VPS Cloud en producción y el servidor local en 1 clic
-              </p>
-            </div>
+    <ModalShell
+      isOpen={isOpen}
+      onClose={onClose}
+      title="Conexiones & Nodos Singularity"
+      subtitle="Cambia entre tu VPS Cloud y el servidor local en 1 clic"
+      icon={<Radio className="w-4 h-4 text-cyan-400" />}
+      badge={isElectron ? 'Desktop Native' : undefined}
+      badgeTone="emerald"
+      maxWidth="xl"
+      footer={
+        <div className="w-full flex items-center justify-between gap-3 text-xs text-slate-400">
+          <div className="flex items-center gap-2">
+            <Clock className="w-3.5 h-3.5 text-slate-500" />
+            <span>Los cambios persisten en tu configuración local.</span>
           </div>
-          <button
-            onClick={onClose}
-            className="p-1.5 rounded-lg text-slate-400 hover:text-slate-200 hover:bg-nebula-800 transition-colors"
-          >
-            <X className="w-5 h-5" />
-          </button>
+          <Button variant="secondary" size="sm" onClick={onClose}>
+            Cerrar
+          </Button>
         </div>
-
-        {/* Browser Warning notice if not running in desktop */}
+      }
+    >
+      <div className="space-y-4">
         {!isElectron && (
-          <div className="px-6 py-2.5 bg-amber-500/10 border-b border-amber-500/20 text-amber-300 text-xs flex items-center gap-2">
-            <AlertCircle className="w-4 h-4 shrink-0" />
+          <div className="p-3 rounded-xl bg-amber-500/10 border border-amber-400/25 text-amber-200 text-xs flex items-center gap-2">
+            <AlertCircle className="w-4 h-4 text-amber-400 shrink-0" />
             <span>
-              Estás en el navegador. Al cambiar de servidor serás redirigido a la nueva URL en esta pestaña.
+              Estás en el navegador. Al cambiar de servidor serás redirigido a la nueva URL.
             </span>
           </div>
         )}
 
-        {/* Global Error Alert */}
         {error && (
-          <div className="mx-6 mt-4 p-3 rounded-xl bg-rose-500/10 border border-rose-500/30 text-rose-300 text-xs flex items-center gap-2">
-            <AlertCircle className="w-4 h-4 shrink-0" />
-            <span className="flex-1">{error}</span>
-            <button onClick={() => setError(null)} className="text-rose-400 hover:text-rose-200">
+          <div className="p-3 rounded-xl bg-rose-500/10 border border-rose-500/25 text-rose-200 text-xs flex items-center justify-between gap-2 animate-login-alert">
+            <div className="flex items-center gap-2">
+              <AlertCircle className="w-4 h-4 text-rose-400 shrink-0" />
+              <span>{error}</span>
+            </div>
+            <button
+              type="button"
+              onClick={() => setError(null)}
+              className="text-rose-400 hover:text-white cursor-pointer"
+              aria-label="Cerrar error"
+            >
               <X className="w-4 h-4" />
             </button>
           </div>
         )}
 
-        {/* Content body */}
-        <div className="p-6 overflow-y-auto space-y-4 flex-1">
-          {/* Controls bar */}
-          <div className="flex items-center justify-between text-xs text-slate-400">
-            <span>Perfiles Guardados ({profiles.length})</span>
-            <div className="flex items-center gap-2">
-              <button
-                onClick={() => pingAll(profiles)}
-                className="flex items-center gap-1.5 px-2.5 py-1 rounded-lg bg-nebula-850 hover:bg-nebula-800 text-slate-300 hover:text-slate-100 border border-nebula-750 transition-colors"
-                title="Volver a medir latencias en tiempo real"
-              >
-                <RefreshCw className="w-3.5 h-3.5" />
-                <span>Medir Ping</span>
-              </button>
-              {!isFormOpen && (
-                <button
-                  onClick={handleOpenAdd}
-                  className="flex items-center gap-1.5 px-2.5 py-1 rounded-lg bg-nebula-accent/20 hover:bg-nebula-accent/30 text-nebula-accent border border-nebula-accent/40 font-medium transition-colors"
-                >
-                  <Plus className="w-3.5 h-3.5" />
-                  <span>Añadir Servidor</span>
-                </button>
-              )}
-            </div>
-          </div>
-
-          {/* Form for Add/Edit */}
-          {isFormOpen && (
-            <form
-              onSubmit={handleSaveForm}
-              className="p-4 rounded-xl bg-nebula-950 border border-nebula-cyber/30 space-y-3 animate-in fade-in"
+        <div className="flex items-center justify-between text-xs text-slate-400">
+          <span className="font-mono tabular-nums">Perfiles guardados ({profiles.length})</span>
+          <div className="flex items-center gap-2">
+            <Button
+              variant="secondary"
+              size="xs"
+              leftIcon={<RefreshCw className="w-3 h-3" />}
+              onClick={() => pingAll(profiles)}
             >
-              <h4 className="text-xs font-bold text-slate-200 flex items-center gap-2">
-                <Server className="w-4 h-4 text-nebula-cyber" />
-                {editingId ? 'Editar Conexión' : 'Registrar Nuevo Servidor Remoto'}
-              </h4>
+              Medir Ping
+            </Button>
+            {!isFormOpen && (
+              <Button
+                variant="primary"
+                size="xs"
+                leftIcon={<Plus className="w-3 h-3" />}
+                onClick={handleOpenAdd}
+              >
+                Añadir Nodo
+              </Button>
+            )}
+          </div>
+        </div>
 
-              <div className="grid grid-cols-1 md:grid-cols-2 gap-3">
-                <div>
-                  <label className="block text-[11px] text-slate-400 mb-1">Nombre Descriptivo</label>
-                  <input
-                    type="text"
-                    required
-                    placeholder="Ej. NebulaX Cloud VPS 2"
-                    value={formName}
-                    onChange={(e) => setFormName(e.target.value)}
-                    className="w-full px-3 py-1.5 text-xs bg-nebula-900 border border-nebula-800 rounded-lg text-slate-100 focus:outline-none focus:border-nebula-cyber"
-                  />
-                </div>
-                <div>
-                  <label className="block text-[11px] text-slate-400 mb-1">URL Endpoint Web</label>
-                  <input
-                    type="text"
-                    required
-                    placeholder="https://singularity.tudominio.top"
-                    value={formUrl}
-                    onChange={(e) => setFormUrl(e.target.value)}
-                    className="w-full px-3 py-1.5 text-xs bg-nebula-900 border border-nebula-800 rounded-lg text-slate-100 focus:outline-none focus:border-nebula-cyber font-mono"
-                  />
-                </div>
-                <div>
-                  <label className="block text-[11px] text-slate-400 mb-1">Host SFTP (Opcional)</label>
-                  <input
-                    type="text"
-                    placeholder="vps.ejemplo.com o IP"
-                    value={formSftpHost}
-                    onChange={(e) => setFormSftpHost(e.target.value)}
-                    className="w-full px-3 py-1.5 text-xs bg-nebula-900 border border-nebula-800 rounded-lg text-slate-100 focus:outline-none focus:border-nebula-cyber font-mono"
-                  />
-                </div>
-                <div>
-                  <label className="block text-[11px] text-slate-400 mb-1">Puerto SFTP (Opcional)</label>
-                  <input
-                    type="number"
-                    placeholder="2022"
-                    value={formSftpPort}
-                    onChange={(e) => setFormSftpPort(e.target.value)}
-                    className="w-full px-3 py-1.5 text-xs bg-nebula-900 border border-nebula-800 rounded-lg text-slate-100 focus:outline-none focus:border-nebula-cyber font-mono"
-                  />
-                </div>
+        {isFormOpen && (
+          <form
+            onSubmit={handleSaveForm}
+            className="p-4 rounded-2xl eh-recessed space-y-3 animate-login-alert"
+          >
+            <h4 className="text-xs font-semibold text-slate-200 flex items-center gap-2">
+              <Server className="w-4 h-4 text-cyan-400" />
+              {editingId ? 'Editar Conexión' : 'Registrar Nuevo Servidor Remoto'}
+            </h4>
+
+            <div className="grid grid-cols-1 md:grid-cols-2 gap-3">
+              <div>
+                <label className="block text-[11px] text-slate-400 mb-1">Nombre Descriptivo</label>
+                <input
+                  type="text"
+                  required
+                  placeholder="Ej. NebulaX Cloud VPS 2"
+                  value={formName}
+                  onChange={(e) => setFormName(e.target.value)}
+                  className="w-full h-9 px-3 text-xs eh-recessed rounded-xl text-slate-100 focus:outline-none focus:border-cyan-400/60"
+                />
               </div>
-
-              <div className="flex items-center justify-end gap-2 pt-2 border-t border-nebula-850">
-                <button
-                  type="button"
-                  onClick={() => setIsFormOpen(false)}
-                  className="px-3 py-1.5 text-xs text-slate-400 hover:text-slate-200"
-                >
-                  Cancelar
-                </button>
-                <button
-                  type="submit"
-                  disabled={isSaving}
-                  className="px-4 py-1.5 bg-nebula-cyber hover:bg-cyan-500 text-slate-950 font-bold text-xs rounded-lg transition-colors flex items-center gap-1.5"
-                >
-                  {isSaving ? <RefreshCw className="w-3.5 h-3.5 animate-spin" /> : <CheckCircle2 className="w-3.5 h-3.5" />}
-                  <span>{editingId ? 'Actualizar Perfil' : 'Guardar Servidor'}</span>
-                </button>
+              <div>
+                <label className="block text-[11px] text-slate-400 mb-1">URL Endpoint Web</label>
+                <input
+                  type="text"
+                  required
+                  placeholder="https://singularity.tudominio.top"
+                  value={formUrl}
+                  onChange={(e) => setFormUrl(e.target.value)}
+                  className="w-full h-9 px-3 text-xs eh-recessed rounded-xl text-slate-100 focus:outline-none focus:border-cyan-400/60 font-mono"
+                />
               </div>
-            </form>
-          )}
+              <div>
+                <label className="block text-[11px] text-slate-400 mb-1">Host SFTP (Opcional)</label>
+                <input
+                  type="text"
+                  placeholder="vps.ejemplo.com o IP"
+                  value={formSftpHost}
+                  onChange={(e) => setFormSftpHost(e.target.value)}
+                  className="w-full h-9 px-3 text-xs eh-recessed rounded-xl text-slate-100 focus:outline-none focus:border-cyan-400/60 font-mono"
+                />
+              </div>
+              <div>
+                <label className="block text-[11px] text-slate-400 mb-1">Puerto SFTP (Opcional)</label>
+                <input
+                  type="number"
+                  placeholder="2022"
+                  value={formSftpPort}
+                  onChange={(e) => setFormSftpPort(e.target.value)}
+                  className="w-full h-9 px-3 text-xs eh-recessed rounded-xl text-slate-100 focus:outline-none focus:border-cyan-400/60 font-mono tabular-nums"
+                />
+              </div>
+            </div>
 
-          {/* Profiles Cards */}
-          <div className="space-y-3">
-            {profiles.map((p) => {
-              const isActive = p.id === activeProfile?.id;
-              const latInfo = latencies[p.id];
-              const isCheckingLatency = latInfo?.checking;
+            <div className="flex items-center justify-end gap-2 pt-2 border-t border-white/[0.06]">
+              <Button variant="ghost" size="xs" onClick={() => setIsFormOpen(false)}>
+                Cancelar
+              </Button>
+              <Button
+                type="submit"
+                variant="primary"
+                size="xs"
+                loading={isSaving}
+                leftIcon={<CheckCircle2 className="w-3.5 h-3.5" />}
+              >
+                {editingId ? 'Actualizar Perfil' : 'Guardar Servidor'}
+              </Button>
+            </div>
+          </form>
+        )}
 
-              return (
-                <div
-                  key={p.id}
-                  className={`p-4 rounded-xl border transition-all ${
-                    isActive
-                      ? 'bg-nebula-950 border-nebula-accent/60 shadow-lg shadow-nebula-accent/5 ring-1 ring-nebula-accent/20'
-                      : 'bg-nebula-950/70 border-nebula-800 hover:border-nebula-700'
-                  }`}
-                >
-                  <div className="flex items-start justify-between gap-3">
-                    {/* Left: Icon & Info */}
-                    <div className="flex items-start gap-3">
-                      <div
-                        className={`p-2.5 rounded-xl border shrink-0 ${
-                          p.type === 'remote'
-                            ? 'bg-cyan-500/10 border-cyan-500/30 text-cyan-400'
-                            : 'bg-emerald-500/10 border-emerald-500/30 text-emerald-400'
-                        }`}
-                      >
-                        {p.type === 'remote' ? <Cloud className="w-5 h-5" /> : <Monitor className="w-5 h-5" />}
-                      </div>
+        <div className="space-y-2.5">
+          {profiles.map((p) => {
+            const isActive = p.id === activeProfile?.id;
+            const latInfo = latencies[p.id];
+            const isCheckingLatency = latInfo?.checking;
 
-                      <div className="space-y-1">
-                        <div className="flex items-center gap-2">
-                          <h4 className="text-sm font-bold text-slate-100">{p.name}</h4>
-                          {isActive && (
-                            <span className="flex items-center gap-1 text-[10px] font-mono px-2 py-0.5 rounded-full bg-nebula-accent/20 text-nebula-accent border border-nebula-accent/40 font-semibold">
-                              <span className="w-1.5 h-1.5 rounded-full bg-nebula-accent animate-ping" />
-                              ACTIVO
-                            </span>
-                          )}
-                          <span className="text-[10px] font-mono text-slate-400 uppercase">
-                            [{p.type === 'remote' ? 'Cloud VPS' : 'PC Local'}]
-                          </span>
-                        </div>
-
-                        <div className="flex flex-wrap items-center gap-x-4 gap-y-1 text-xs text-slate-400 font-mono">
-                          <span className="flex items-center gap-1 text-slate-300">
-                            <ExternalLink className="w-3 h-3 text-slate-500" />
-                            {p.url}
-                          </span>
-                          {p.sftpPort && (
-                            <span className="flex items-center gap-1 text-slate-400 text-[11px]">
-                              <Terminal className="w-3 h-3 text-nebula-cyber" />
-                              SFTP :{p.sftpPort}
-                            </span>
-                          )}
-                        </div>
-                      </div>
+            return (
+              <div
+                key={p.id}
+                className={`p-4 rounded-2xl border transition-[border-color,background-color] duration-150 ${
+                  isActive
+                    ? 'bg-emerald-500/[0.06] border-emerald-400/35'
+                    : 'eh-surface hover:border-white/[0.15]'
+                }`}
+              >
+                <div className="flex items-start justify-between gap-3">
+                  <div className="flex items-start gap-3 min-w-0">
+                    <div
+                      className={`p-2.5 rounded-xl border shrink-0 ${
+                        p.type === 'remote'
+                          ? 'bg-cyan-500/10 border-cyan-400/25 text-cyan-400'
+                          : 'bg-emerald-500/10 border-emerald-400/25 text-emerald-400'
+                      }`}
+                    >
+                      {p.type === 'remote' ? <Cloud className="w-5 h-5" /> : <Monitor className="w-5 h-5" />}
                     </div>
 
-                    {/* Right: Ping & Action Button */}
-                    <div className="flex flex-col items-end gap-2 shrink-0">
-                      {/* Latency badge */}
-                      <div className="text-[11px] font-mono">
-                        {isCheckingLatency ? (
-                          <span className="flex items-center gap-1 text-slate-400">
-                            <RefreshCw className="w-3 h-3 animate-spin text-slate-400" />
-                            <span>Midiendo...</span>
-                          </span>
-                        ) : latInfo?.ok ? (
-                          <span
-                            className={`flex items-center gap-1 px-2 py-0.5 rounded-md font-semibold border ${
-                              (latInfo.latencyMs || 0) < 60
-                                ? 'bg-emerald-500/10 text-emerald-400 border-emerald-500/30'
-                                : (latInfo.latencyMs || 0) < 180
-                                ? 'bg-amber-500/10 text-amber-400 border-amber-500/30'
-                                : 'bg-rose-500/10 text-rose-400 border-rose-500/30'
-                            }`}
-                          >
-                            <Zap className="w-3 h-3" />
-                            <span>{latInfo.latencyMs} ms</span>
-                          </span>
-                        ) : latInfo?.error ? (
-                          <span className="flex items-center gap-1 px-2 py-0.5 rounded-md bg-rose-500/10 text-rose-400 border border-rose-500/30">
-                            <AlertCircle className="w-3 h-3" />
-                            <span>Offline</span>
-                          </span>
-                        ) : (
-                          <span className="text-slate-500 text-[10px]">Sin medir</span>
-                        )}
+                    <div className="space-y-1 min-w-0">
+                      <div className="flex items-center gap-2 flex-wrap">
+                        <h4 className="text-sm font-semibold text-white truncate">{p.name}</h4>
+                        {isActive && <StatusPill status="online" label="Activo" />}
+                        <span className="text-[10px] font-mono text-slate-400 uppercase">
+                          {p.type === 'remote' ? 'Cloud VPS' : 'PC Local'}
+                        </span>
                       </div>
 
-                      {/* Actions */}
-                      <div className="flex items-center gap-1.5">
-                        <button
-                          onClick={() => handleOpenEdit(p)}
-                          className="p-1.5 text-slate-400 hover:text-slate-200 hover:bg-nebula-800 rounded-lg transition-colors"
-                          title="Editar conexión"
-                        >
-                          <Edit2 className="w-3.5 h-3.5" />
-                        </button>
-                        {profiles.length > 1 && !p.isDefault && (
-                          <button
-                            onClick={() => handleDelete(p.id)}
-                            className="p-1.5 text-slate-400 hover:text-rose-400 hover:bg-nebula-800 rounded-lg transition-colors"
-                            title="Eliminar conexión"
-                          >
-                            <Trash2 className="w-3.5 h-3.5" />
-                          </button>
-                        )}
-                        {!isActive ? (
-                          <button
-                            onClick={() => handleSwitch(p)}
-                            disabled={isSwitching === p.id}
-                            className="flex items-center gap-1 px-3 py-1 bg-nebula-accent hover:bg-emerald-600 text-slate-950 font-bold text-xs rounded-lg transition-all shadow"
-                          >
-                            {isSwitching === p.id ? (
-                              <RefreshCw className="w-3 h-3 animate-spin" />
-                            ) : (
-                              <Zap className="w-3 h-3" />
-                            )}
-                            <span>Conectar</span>
-                          </button>
-                        ) : (
-                          <span className="px-2.5 py-1 text-xs text-slate-400 font-mono italic">
-                            Conectado
+                      <div className="flex flex-wrap items-center gap-x-4 gap-y-1 text-xs text-slate-400 font-mono">
+                        <span className="flex items-center gap-1 text-slate-300 truncate">
+                          <ExternalLink className="w-3 h-3 text-slate-500 shrink-0" />
+                          <span className="truncate">{p.url}</span>
+                        </span>
+                        {p.sftpPort && (
+                          <span className="flex items-center gap-1 text-slate-400 text-[11px] tabular-nums">
+                            <Terminal className="w-3 h-3 text-cyan-400" />
+                            SFTP :{p.sftpPort}
                           </span>
                         )}
                       </div>
                     </div>
                   </div>
-                </div>
-              );
-            })}
-          </div>
-        </div>
 
-        {/* Footer */}
-        <div className="px-6 py-3.5 border-t border-nebula-800 bg-nebula-950/60 flex items-center justify-between text-xs text-slate-400">
-          <div className="flex items-center gap-2">
-            <Clock className="w-3.5 h-3.5 text-slate-500" />
-            <span>Los cambios persisten en tu configuración local.</span>
-          </div>
-          <button
-            onClick={onClose}
-            className="px-4 py-1.5 rounded-lg bg-nebula-850 hover:bg-nebula-800 text-slate-200 transition-colors text-xs font-semibold"
-          >
-            Cerrar
-          </button>
+                  <div className="flex flex-col items-end gap-2 shrink-0">
+                    <div className="text-[11px] font-mono tabular-nums">
+                      {isCheckingLatency ? (
+                        <span className="flex items-center gap-1 text-slate-400">
+                          <RefreshCw className="w-3 h-3 animate-spin" />
+                          <span>Midiendo...</span>
+                        </span>
+                      ) : latInfo?.ok ? (
+                        <span
+                          className={`inline-flex items-center gap-1 px-2 py-0.5 rounded-md font-medium border ${
+                            (latInfo.latencyMs || 0) < 60
+                              ? 'bg-emerald-500/10 text-emerald-300 border-emerald-400/25'
+                              : (latInfo.latencyMs || 0) < 180
+                              ? 'bg-amber-500/10 text-amber-300 border-amber-400/25'
+                              : 'bg-rose-500/10 text-rose-300 border-rose-400/25'
+                          }`}
+                        >
+                          <Zap className="w-3 h-3" />
+                          <span>{latInfo.latencyMs} ms</span>
+                        </span>
+                      ) : latInfo?.error ? (
+                        <StatusPill status="crashed" label="Offline" />
+                      ) : (
+                        <span className="text-slate-500 text-[10px]">Sin medir</span>
+                      )}
+                    </div>
+
+                    <div className="flex items-center gap-1">
+                      <Button
+                        variant="ghost"
+                        size="xs"
+                        onClick={() => handleOpenEdit(p)}
+                        title="Editar conexión"
+                        aria-label="Editar conexión"
+                      >
+                        <Edit2 className="w-3.5 h-3.5" />
+                      </Button>
+                      {profiles.length > 1 && !p.isDefault && (
+                        <Button
+                          variant="ghost"
+                          size="xs"
+                          onClick={() => handleDelete(p.id)}
+                          title="Eliminar conexión"
+                          aria-label="Eliminar conexión"
+                          className="hover:text-rose-300 hover:bg-rose-500/10"
+                        >
+                          <Trash2 className="w-3.5 h-3.5" />
+                        </Button>
+                      )}
+                      {!isActive ? (
+                        <Button
+                          variant="primary"
+                          size="xs"
+                          loading={isSwitching === p.id}
+                          onClick={() => handleSwitch(p)}
+                          leftIcon={<Zap className="w-3 h-3" />}
+                        >
+                          Conectar
+                        </Button>
+                      ) : (
+                        <span className="px-2 py-1 text-[11px] text-slate-400 font-mono">
+                          Conectado
+                        </span>
+                      )}
+                    </div>
+                  </div>
+                </div>
+              </div>
+            );
+          })}
         </div>
       </div>
-    </div>
+    </ModalShell>
   );
 };
