@@ -260,7 +260,7 @@ export const ConsoleTerminal: React.FC<ConsoleTerminalProps> = ({
       fontSize: 12,
       lineHeight: 1.25,
       theme: {
-        background: '#090b10',
+        background: '#06090f',
         foreground: '#e2e8f0',
         cursor: '#10b981',
         selectionBackground: '#1e293b',
@@ -403,27 +403,28 @@ export const ConsoleTerminal: React.FC<ConsoleTerminalProps> = ({
   };
 
   return (
-    <div className="flex-1 flex flex-col h-full min-h-0 bg-nebula-950 border border-nebula-800 rounded-xl overflow-hidden shadow-2xl">
+    <div className="flex-1 flex flex-col h-full min-h-0 eh-surface rounded-2xl overflow-hidden">
       {/* Top Console Action Bar */}
-      <div className="h-10 px-4 border-b border-nebula-800/80 bg-nebula-900/90 flex items-center justify-between text-xs font-mono shrink-0">
+      <div className="h-10 px-4 border-b border-white/[0.06] bg-black/30 flex items-center justify-between text-xs font-mono shrink-0">
         <div className="flex items-center gap-2">
-          <span className={`w-2 h-2 rounded-full ${isConnected ? 'bg-emerald-400 animate-pulse' : isReconnecting ? 'bg-amber-400 animate-spin' : 'bg-red-500'}`} />
-          <span className="text-slate-300 font-semibold">Consola Interactiva</span>
-          <span className="text-[10px] text-slate-500">
-            {isConnected ? '(En vivo)' : isOnline ? '(En ejecución)' : '(Servidor offline)'}
+          <span className={`w-2 h-2 rounded-full ${isConnected ? 'bg-emerald-400' : isReconnecting ? 'bg-amber-400 animate-pulse' : 'bg-rose-500'}`} />
+          <span className="text-slate-200 font-semibold">Consola Interactiva</span>
+          <span className="text-[11px] text-slate-500">
+            {isConnected ? 'En vivo' : isOnline ? 'En ejecución' : 'Offline'}
           </span>
         </div>
 
-        <div className="flex items-center gap-2">
+        <div className="flex items-center gap-1.5">
           {!isConnected && (
             <button
+              type="button"
               onClick={() => {
                 setProxyWarning(false);
                 retryCountRef.current = 0;
                 connect();
               }}
               disabled={isReconnecting}
-              className="flex items-center gap-1 px-2 py-0.5 rounded text-[10px] bg-nebula-800 hover:bg-nebula-750 text-nebula-cyber border border-nebula-700 transition-colors disabled:opacity-50"
+              className="flex items-center gap-1 px-2.5 py-1 rounded-lg text-[10px] bg-white/[0.05] hover:bg-white/[0.1] text-cyan-300 border border-white/[0.08] transition-colors disabled:opacity-50 cursor-pointer"
               title="Reconectar WebSocket"
             >
               <RotateCw className={`w-3 h-3 ${isReconnecting ? 'animate-spin' : ''}`} />
@@ -432,34 +433,38 @@ export const ConsoleTerminal: React.FC<ConsoleTerminalProps> = ({
           )}
 
           <button
+            type="button"
             onClick={handleCopyLogs}
-            className="flex items-center gap-1 px-2 py-0.5 rounded text-[10px] bg-nebula-950 hover:bg-nebula-800 text-slate-300 border border-nebula-800 transition-colors active:scale-[0.98]"
+            className="flex items-center gap-1 px-2.5 py-1 rounded-lg text-[10px] bg-white/[0.04] hover:bg-white/[0.08] text-slate-300 border border-white/[0.07] transition-colors active:scale-[0.98] cursor-pointer"
             title="Copiar registros de consola al portapapeles"
           >
             {copiedLogs ? <Check className="w-3 h-3 text-emerald-400" /> : <Copy className="w-3 h-3" />}
-            <span>{copiedLogs ? 'Copiado' : 'Copiar Logs'}</span>
+            <span>{copiedLogs ? 'Copiado' : 'Logs'}</span>
           </button>
 
           <button
+            type="button"
             onClick={() => setAutoScroll(!autoScroll)}
-            className={`flex items-center gap-1 px-2 py-0.5 rounded text-[10px] border transition-colors ${
+            className={`flex items-center gap-1 px-2.5 py-1 rounded-lg text-[10px] border transition-colors cursor-pointer ${
               autoScroll
-                ? 'bg-nebula-accent/20 border-nebula-accent/40 text-nebula-accent font-semibold'
-                : 'bg-nebula-950 border-nebula-800 text-slate-400'
+                ? 'bg-emerald-500/12 border-emerald-400/25 text-emerald-300 font-medium'
+                : 'bg-white/[0.03] border-white/[0.07] text-slate-400'
             }`}
             title="Auto-scroll"
           >
             <ArrowDownCircle className="w-3 h-3" />
-            <span>Auto-scroll</span>
+            <span>Auto</span>
           </button>
 
           <button
+            type="button"
             onClick={() => {
               logLinesRef.current = [];
               termInstance.current?.clear();
             }}
-            className="p-1 rounded text-slate-400 hover:text-slate-200 hover:bg-nebula-800 transition-colors"
+            className="p-1.5 rounded-lg text-slate-400 hover:text-white hover:bg-white/[0.06] transition-colors cursor-pointer"
             title="Limpiar pantalla"
+            aria-label="Limpiar consola"
           >
             <Trash2 className="w-3.5 h-3.5" />
           </button>
@@ -467,7 +472,7 @@ export const ConsoleTerminal: React.FC<ConsoleTerminalProps> = ({
       </div>
 
       {proxyWarning && (
-        <div className="px-4 py-2 bg-amber-950/60 border-b border-amber-500/30 text-amber-200 text-[11px] font-mono flex items-center justify-between gap-2 shrink-0">
+        <div className="px-4 py-2 bg-amber-500/10 border-b border-amber-400/25 text-amber-200 text-[11px] font-mono flex items-center justify-between gap-2 shrink-0">
           <div className="flex items-center gap-2">
             <AlertTriangle className="w-4 h-4 text-amber-400 shrink-0" />
             <span>
@@ -475,12 +480,13 @@ export const ConsoleTerminal: React.FC<ConsoleTerminalProps> = ({
             </span>
           </div>
           <button
+            type="button"
             onClick={() => {
               setProxyWarning(false);
               retryCountRef.current = 0;
               connect();
             }}
-            className="px-2 py-0.5 bg-amber-500/20 hover:bg-amber-500/30 border border-amber-500/40 rounded text-amber-300 font-bold shrink-0"
+            className="px-2.5 py-0.5 bg-amber-500/20 hover:bg-amber-500/30 border border-amber-400/30 rounded-lg text-amber-200 font-semibold shrink-0 cursor-pointer"
           >
             Reintentar
           </button>
@@ -488,14 +494,14 @@ export const ConsoleTerminal: React.FC<ConsoleTerminalProps> = ({
       )}
 
       {/* Interactive xterm Container */}
-      <div className="flex-1 p-3 min-h-0 bg-[#090b10] overflow-hidden">
+      <div className="flex-1 p-3 min-h-0 bg-[#06090f] overflow-hidden">
         <div ref={terminalRef} className="w-full h-full" />
       </div>
 
       {/* Live Autocomplete Suggestions Bar */}
       {matchingSuggestions.length > 0 && (
-        <div className="px-3 py-1.5 border-t border-nebula-800 bg-nebula-900/95 flex items-center gap-2 overflow-x-auto shrink-0 text-[11px] font-mono">
-          <span className="text-[10px] text-nebula-accent flex items-center gap-1 shrink-0">
+        <div className="px-3 py-1.5 border-t border-white/[0.06] bg-black/40 flex items-center gap-2 overflow-x-auto no-scrollbar shrink-0 text-[11px] font-mono">
+          <span className="text-[10px] text-emerald-400 flex items-center gap-1 shrink-0">
             <Sparkles className="w-3 h-3" />
             <span>Tab:</span>
           </span>
@@ -504,9 +510,9 @@ export const ConsoleTerminal: React.FC<ConsoleTerminalProps> = ({
               key={sug.cmd}
               type="button"
               onClick={() => setCommandInput(sug.cmd)}
-              className="px-2 py-0.5 rounded bg-nebula-950 border border-nebula-750 hover:border-nebula-accent text-slate-200 flex items-center gap-1.5 shrink-0 transition-colors"
+              className="px-2 py-0.5 rounded-lg bg-white/[0.04] border border-white/[0.08] hover:border-emerald-400/40 text-slate-200 flex items-center gap-1.5 shrink-0 transition-colors cursor-pointer"
             >
-              <span className="text-nebula-accent font-bold">{sug.cmd}</span>
+              <span className="text-emerald-300 font-semibold">{sug.cmd}</span>
               <span className="text-[10px] text-slate-500 font-sans hidden sm:inline">&mdash; {sug.desc}</span>
             </button>
           ))}
@@ -514,14 +520,14 @@ export const ConsoleTerminal: React.FC<ConsoleTerminalProps> = ({
       )}
 
       {/* Quick Command Suggestions Chips */}
-      <div className="px-3 py-1.5 border-t border-nebula-850 bg-nebula-950 flex items-center gap-1.5 overflow-x-auto shrink-0 text-xs font-mono">
+      <div className="px-3 py-1.5 border-t border-white/[0.05] bg-black/30 flex items-center gap-1.5 overflow-x-auto no-scrollbar shrink-0 text-xs font-mono">
         <span className="text-[10px] text-slate-500 mr-1 select-none">Rápido:</span>
         {quickCommands.map((item) => (
           <button
             key={item.cmd}
             type="button"
             onClick={() => sendCommand(item.cmd)}
-            className="px-2 py-0.5 rounded bg-nebula-900 border border-nebula-800 hover:border-nebula-700 hover:text-nebula-accent text-slate-400 text-[11px] transition-colors shrink-0 active:scale-[0.97]"
+            className="px-2 py-0.5 rounded-md bg-white/[0.03] border border-white/[0.07] hover:border-white/[0.16] hover:text-emerald-300 text-slate-400 text-[11px] transition-colors shrink-0 active:scale-[0.97] cursor-pointer"
           >
             {item.label}
           </button>
@@ -529,23 +535,23 @@ export const ConsoleTerminal: React.FC<ConsoleTerminalProps> = ({
       </div>
 
       {/* Console Input Bar */}
-      <form onSubmit={handleSubmit} className="p-2 border-t border-nebula-800 bg-nebula-900/95 flex items-center gap-2 shrink-0">
+      <form onSubmit={handleSubmit} className="p-2.5 border-t border-white/[0.06] bg-black/35 flex items-center gap-2 shrink-0">
         <div className="relative flex-1 flex items-center">
-          <span className="absolute left-3 text-nebula-accent font-mono text-xs select-none">❯</span>
+          <span className="absolute left-3 text-emerald-400 font-mono text-xs select-none">❯</span>
           <input
             type="text"
             value={commandInput}
             onChange={(e) => setCommandInput(e.target.value)}
             onKeyDown={handleKeyDown}
-            placeholder="Comando Minecraft (↑/↓ historial, Tab autocompletar, ej. op Steve, chunky start)..."
-            className="w-full pl-7 pr-3 py-1.5 bg-nebula-950 border border-nebula-800 rounded-lg text-xs font-mono text-slate-100 placeholder-slate-600 focus:outline-none focus:border-nebula-accent transition-colors"
+            placeholder="Comando Minecraft (↑/↓ historial, Tab autocompletar, ej. op Steve)..."
+            className="w-full h-9 pl-7 pr-3 eh-recessed rounded-xl text-xs font-mono text-slate-100 placeholder-slate-600 focus:outline-none focus:border-emerald-400/50 transition-colors"
           />
         </div>
 
         <button
           type="submit"
           disabled={!commandInput.trim()}
-          className="px-3.5 py-1.5 bg-nebula-accent hover:bg-emerald-400 active:scale-[0.98] text-slate-950 font-bold text-xs rounded-lg transition-all flex items-center gap-1.5 disabled:opacity-40"
+          className="h-9 px-3.5 eh-cta-primary bg-gradient-to-b from-emerald-300 to-emerald-400 hover:from-emerald-200 hover:to-emerald-300 active:scale-[0.98] text-[#040a08] font-semibold text-xs rounded-xl transition-[transform,background-color] duration-150 flex items-center gap-1.5 disabled:opacity-40 cursor-pointer"
         >
           <span>Enviar</span>
           <CornerDownLeft className="w-3.5 h-3.5" />

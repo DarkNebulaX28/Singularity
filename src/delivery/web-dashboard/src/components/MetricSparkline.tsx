@@ -1,4 +1,4 @@
-import React from 'react';
+import React, { useId } from 'react';
 
 interface MetricSparklineProps {
   data: number[];
@@ -13,24 +13,49 @@ export const MetricSparkline: React.FC<MetricSparklineProps> = ({
   height = 36,
   width = 120
 }) => {
+  const uid = useId().replace(/:/g, '');
+  const gradId = `spark-fill-${uid}`;
+
   if (!data || data.length === 0) {
-    return <div className="h-9 w-28 bg-nebula-950/40 rounded border border-nebula-800/40" />;
+    return (
+      <svg width={width} height={height} className="overflow-visible" aria-hidden="true">
+        <line
+          x1="0"
+          y1={height / 2}
+          x2={width}
+          y2={height / 2}
+          stroke="rgba(255,255,255,0.08)"
+          strokeWidth="1"
+          strokeDasharray="3 4"
+        />
+      </svg>
+    );
   }
 
-  const min = Math.min(...data);
-  const max = Math.max(...data, min + 1);
+  const samples = data.length === 1 ? [data[0]!, data[0]!] : data;
+  const min = Math.min(...samples);
+  const max = Math.max(...samples, min + 1);
   const range = max - min;
 
-  const points = data.map((val, idx) => {
-    const x = (idx / Math.max(data.length - 1, 1)) * width;
+  const coords = samples.map((val, idx) => {
+    const x = (idx / Math.max(samples.length - 1, 1)) * width;
     const y = height - ((val - min) / range) * (height - 8) - 4;
-    return `${x.toFixed(1)},${y.toFixed(1)}`;
+    return { x: Number(x.toFixed(1)), y: Number(y.toFixed(1)) };
   });
 
+  const points = coords.map((c) => `${c.x},${c.y}`);
   const pathD = `M ${points.join(' L ')}`;
+  const areaPoints = `0,${height} ${points.join(' ')} ${width},${height}`;
 
   return (
-    <svg width={width} height={height} className="overflow-visible">
+    <svg width={width} height={height} className="overflow-visible" aria-hidden="true">
+      <defs>
+        <linearGradient id={gradId} x1="0" y1="0" x2="0" y2="1">
+          <stop offset="0%" stopColor={color} stopOpacity="0.28" />
+          <stop offset="100%" stopColor={color} stopOpacity="0" />
+        </linearGradient>
+      </defs>
+      <polygon points={areaPoints} fill={`url(#${gradId})`} />
       <path
         d={pathD}
         fill="none"
