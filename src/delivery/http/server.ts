@@ -4,6 +4,7 @@ import fs from 'node:fs';
 import { randomBytes } from 'node:crypto';
 import { fileURLToPath } from 'node:url';
 import Fastify, { type FastifyInstance } from 'fastify';
+import { DomainError } from '../../shared/errors/domain-errors.js';
 
 const __filename = fileURLToPath(import.meta.url);
 const __dirname = path.dirname(__filename);
@@ -95,6 +96,18 @@ export async function buildServer(options: ServerOptions = {}): Promise<FastifyI
     reply.header('X-Content-Type-Options', 'nosniff');
     reply.header('X-Frame-Options', 'SAMEORIGIN');
     reply.header('Referrer-Policy', 'no-referrer');
+  });
+
+  fastify.setErrorHandler((err, _request, reply) => {
+    if (err instanceof DomainError) {
+      return reply.status(err.statusCode).send({ error: err.message, code: err.code });
+    }
+    const statusCode = (err as { statusCode?: number }).statusCode;
+    if (statusCode && statusCode >= 400 && statusCode < 500) {
+      return reply.status(statusCode).send({ error: err instanceof Error ? err.message : 'Solicitud inválida' });
+    }
+    const message = err instanceof Error ? err.message : 'Error interno del servidor';
+    return reply.status(500).send({ error: message });
   });
 
   await fastify.register(fastifyMultipart, {
