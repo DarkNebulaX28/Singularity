@@ -2,6 +2,7 @@ import React, { useState } from 'react';
 import { Play, Square, RotateCw, Trash2, Cpu, HardDrive, Terminal, Copy, Check, AlertTriangle, X } from 'lucide-react';
 import { api } from '../services/api-client.js';
 import { useDialog } from '../context/DialogContext.js';
+import { Button, StatusPill } from './ui/index.js';
 
 export interface ServerInstanceData {
   id: string;
@@ -17,13 +18,30 @@ export interface ServerInstanceData {
   pid?: number | null;
 }
 
-interface ServerCardProps {
+export interface ServerCardProps {
   server: ServerInstanceData;
   onRefresh: () => void;
   onSelect: (server: ServerInstanceData) => void;
+  viewMode?: 'grid' | 'list';
 }
 
-export const ServerCard: React.FC<ServerCardProps> = ({ server, onRefresh, onSelect }) => {
+const LOADER_BADGES: Record<string, string> = {
+  paper: 'text-cyan-300 bg-cyan-500/10 border-cyan-400/25',
+  purpur: 'text-purple-300 bg-purple-500/10 border-purple-400/25',
+  fabric: 'text-sky-300 bg-sky-500/10 border-sky-400/25',
+  forge: 'text-amber-300 bg-amber-500/10 border-amber-400/25',
+  neoforge: 'text-orange-300 bg-orange-500/10 border-orange-400/25',
+  spigot: 'text-yellow-300 bg-yellow-500/10 border-yellow-400/25',
+  quilt: 'text-indigo-300 bg-indigo-500/10 border-indigo-400/25',
+  vanilla: 'text-emerald-300 bg-emerald-500/10 border-emerald-400/25'
+};
+
+export const ServerCard: React.FC<ServerCardProps> = ({
+  server,
+  onRefresh,
+  onSelect,
+  viewMode = 'grid'
+}) => {
   const { confirm, toast } = useDialog();
   const [isActing, setIsActing] = useState(false);
   const [isDeleting, setIsDeleting] = useState(false);
@@ -80,9 +98,7 @@ export const ServerCard: React.FC<ServerCardProps> = ({ server, onRefresh, onSel
       confirmLabel: 'Eliminar Instancia',
       variant: 'danger'
     });
-    if (!ok) {
-      return;
-    }
+    if (!ok) return;
 
     setIsDeleting(true);
     setCardError(null);
@@ -99,175 +115,264 @@ export const ServerCard: React.FC<ServerCardProps> = ({ server, onRefresh, onSel
 
   const handleCopyAddress = (e: React.MouseEvent) => {
     e.stopPropagation();
-    const host = typeof window !== 'undefined' && window.location.hostname ? window.location.hostname : 'localhost';
+    const host =
+      typeof window !== 'undefined' && window.location.hostname ? window.location.hostname : 'localhost';
     navigator.clipboard.writeText(`${host}:${server.port}`);
     setCopiedAddr(true);
-    setTimeout(() => setCopiedAddr(false), 2000);
+    toast(`Dirección ${host}:${server.port} copiada`, 'success');
+    setTimeout(() => setCopiedAddr(false), 1800);
   };
 
-  const statusConfig = {
-    online: {
-      label: 'ONLINE',
-      bg: 'bg-emerald-500/10 text-emerald-400 border-emerald-500/30',
-      dot: 'bg-emerald-400 animate-pulse'
-    },
-    starting: {
-      label: 'INICIANDO',
-      bg: 'bg-amber-500/10 text-amber-400 border-amber-500/30',
-      dot: 'bg-amber-400 animate-ping'
-    },
-    stopping: {
-      label: 'DETENIENDO',
-      bg: 'bg-orange-500/10 text-orange-400 border-orange-500/30',
-      dot: 'bg-orange-400'
-    },
-    crashed: {
-      label: 'CRASHED',
-      bg: 'bg-red-500/10 text-red-400 border-red-500/30',
-      dot: 'bg-red-400 animate-bounce'
-    },
-    offline: {
-      label: 'OFFLINE',
-      bg: 'bg-slate-800 text-slate-400 border-slate-700',
-      dot: 'bg-slate-500'
-    }
-  }[server.status] ?? {
-    label: server.status.toUpperCase(),
-    bg: 'bg-slate-800 text-slate-400 border-slate-700',
-    dot: 'bg-slate-500'
-  };
+  const loaderBadgeColor =
+    LOADER_BADGES[server.loader] ?? 'text-slate-300 bg-white/[0.05] border-white/[0.1]';
 
-  const loaderBadgeColor = {
-    paper: 'text-nebula-cyber bg-nebula-cyber/10 border-nebula-cyber/30',
-    purpur: 'text-purple-400 bg-purple-500/10 border-purple-500/30',
-    fabric: 'text-blue-400 bg-blue-500/10 border-blue-500/30',
-    forge: 'text-amber-400 bg-amber-500/10 border-amber-500/30',
-    neoforge: 'text-orange-400 bg-orange-500/10 border-orange-500/30',
-    spigot: 'text-yellow-400 bg-yellow-500/10 border-yellow-500/30',
-    quilt: 'text-indigo-400 bg-indigo-500/10 border-indigo-500/30',
-    vanilla: 'text-emerald-400 bg-emerald-500/10 border-emerald-500/30'
-  }[server.loader] ?? 'text-slate-400 bg-slate-800 border-slate-700';
+  const topLineTone =
+    server.status === 'online'
+      ? 'from-emerald-400/80 via-cyan-400/40 to-transparent'
+      : server.status === 'starting' || server.status === 'stopping'
+      ? 'from-amber-400/80 via-amber-400/20 to-transparent'
+      : server.status === 'crashed'
+      ? 'from-rose-400/80 via-rose-400/20 to-transparent'
+      : 'from-white/[0.08] to-transparent';
+
+  const ramLabel =
+    server.memoryMb >= 1024 ? `${(server.memoryMb / 1024).toFixed(1)} GB` : `${server.memoryMb} MB`;
+
+  if (viewMode === 'list') {
+    return (
+      <div
+        onClick={() => onSelect(server)}
+        className="group eh-surface rounded-xl px-4 py-3 flex flex-wrap sm:flex-nowrap items-center justify-between gap-3 cursor-pointer transition-[border-color,background-color] duration-150 ease-out hover:border-white/[0.16] hover:bg-white/[0.035]"
+      >
+        <div className="flex items-center gap-3 min-w-0 flex-1">
+          <StatusPill status={server.status} />
+          <span className="text-sm font-semibold text-slate-100 group-hover:text-white truncate">
+            {server.name}
+          </span>
+          <span
+            className={`hidden md:inline-flex text-[10px] font-mono font-medium px-2 py-0.5 rounded-md border shrink-0 ${loaderBadgeColor}`}
+          >
+            {server.loader.toUpperCase()} {server.gameVersion}
+          </span>
+          <button
+            type="button"
+            onClick={handleCopyAddress}
+            title="Copiar IP:Puerto"
+            className="hidden sm:inline-flex items-center gap-1 px-2 py-0.5 rounded-md eh-recessed text-[11px] font-mono tabular-nums text-slate-400 hover:text-cyan-300 transition-colors cursor-pointer shrink-0"
+          >
+            <span>:{server.port}</span>
+            {copiedAddr ? <Check className="w-3 h-3 text-emerald-400" /> : <Copy className="w-3 h-3" />}
+          </button>
+        </div>
+
+        <div className="flex items-center gap-3 shrink-0">
+          <span className="hidden lg:inline-block text-xs font-mono tabular-nums text-slate-400">
+            {ramLabel}
+          </span>
+          <div className="flex items-center gap-1.5">
+            {server.status === 'online' ? (
+              <>
+                <Button
+                  variant="warning"
+                  size="xs"
+                  disabled={isActing}
+                  onClick={handleStop}
+                  title="Detener servidor"
+                  aria-label="Detener servidor"
+                >
+                  <Square className="w-3 h-3" />
+                </Button>
+                <Button
+                  variant="secondary"
+                  size="xs"
+                  disabled={isActing}
+                  onClick={handleRestart}
+                  title="Reiniciar servidor"
+                  aria-label="Reiniciar servidor"
+                >
+                  <RotateCw className="w-3 h-3" />
+                </Button>
+              </>
+            ) : (
+              <Button
+                variant="primary"
+                size="xs"
+                disabled={isActing}
+                onClick={handleStart}
+                leftIcon={<Play className="w-3 h-3 fill-current" />}
+              >
+                Iniciar
+              </Button>
+            )}
+            <Button
+              variant="secondary"
+              size="xs"
+              onClick={(e) => {
+                e.stopPropagation();
+                onSelect(server);
+              }}
+              leftIcon={<Terminal className="w-3 h-3" />}
+            >
+              Consola
+            </Button>
+            <Button
+              variant="ghost"
+              size="xs"
+              disabled={isDeleting}
+              onClick={handleDelete}
+              title="Eliminar instancia"
+              aria-label="Eliminar instancia"
+              className="hover:text-rose-300 hover:bg-rose-500/10"
+            >
+              <Trash2 className="w-3.5 h-3.5" />
+            </Button>
+          </div>
+        </div>
+      </div>
+    );
+  }
 
   return (
     <div
       onClick={() => onSelect(server)}
-      className="group bg-nebula-900 border border-nebula-800 hover:border-nebula-700 rounded-xl p-4 shadow-md hover:shadow-xl transition-all cursor-pointer relative overflow-hidden flex flex-col justify-between"
+      className="group relative eh-surface rounded-2xl p-4 sm:p-5 cursor-pointer overflow-hidden flex flex-col justify-between transition-[border-color,background-color,transform] duration-150 ease-out hover:border-white/[0.16] hover:bg-white/[0.03]"
     >
+      {/* Subtle Top Status Line */}
+      <div
+        aria-hidden="true"
+        className={`absolute inset-x-0 top-0 h-[1.5px] bg-gradient-to-r ${topLineTone}`}
+      />
+
       {/* Top Row: Name, Loader, Status */}
       <div>
-        <div className="flex items-start justify-between gap-3 mb-2">
+        <div className="flex items-start justify-between gap-3">
           <div className="flex-1 min-w-0">
-            <h3 className="font-semibold text-sm text-slate-100 group-hover:text-nebula-accent transition-colors truncate">
+            <h3 className="font-semibold text-sm text-slate-100 group-hover:text-white transition-colors truncate">
               {server.name}
             </h3>
-            <div className="flex items-center gap-2 mt-1">
-              <span className={`text-[10px] font-mono font-semibold px-2 py-0.5 rounded border ${loaderBadgeColor}`}>
+            <div className="flex items-center gap-2 mt-1.5 flex-wrap">
+              <span
+                className={`text-[10px] font-mono font-medium px-2 py-0.5 rounded-md border ${loaderBadgeColor}`}
+              >
                 {server.loader.toUpperCase()} {server.gameVersion}
               </span>
               <button
                 type="button"
                 onClick={handleCopyAddress}
                 title="Copiar dirección IP:Puerto del servidor"
-                className="inline-flex items-center gap-1 px-1.5 py-0.5 rounded bg-nebula-950 hover:bg-nebula-850 border border-nebula-800 text-[10px] font-mono tabular-nums text-slate-400 hover:text-nebula-cyber transition-colors"
+                className="inline-flex items-center gap-1 px-2 py-0.5 rounded-md eh-recessed hover:border-white/[0.16] text-[10px] font-mono tabular-nums text-slate-400 hover:text-cyan-300 transition-colors cursor-pointer"
               >
                 <span>:{server.port}</span>
-                {copiedAddr ? <Check className="w-2.5 h-2.5 text-emerald-400" /> : <Copy className="w-2.5 h-2.5" />}
+                {copiedAddr ? (
+                  <Check className="w-2.5 h-2.5 text-emerald-400" />
+                ) : (
+                  <Copy className="w-2.5 h-2.5" />
+                )}
               </button>
             </div>
           </div>
 
-          {/* Status Badge */}
-          <div className={`flex items-center gap-1.5 px-2.5 py-1 rounded-full text-[10px] font-mono font-bold tracking-wider border ${statusConfig.bg}`}>
-            <span className={`w-1.5 h-1.5 rounded-full ${statusConfig.dot}`} />
-            <span>{statusConfig.label}</span>
-          </div>
+          <StatusPill status={server.status} />
         </div>
 
-        {/* Inline Error Toast */}
+        {/* Inline Error Alert */}
         {cardError && (
           <div
             onClick={(e) => e.stopPropagation()}
-            className="mt-2 p-2 rounded-lg bg-rose-950/70 border border-rose-500/40 text-rose-200 text-[10px] font-mono flex items-center justify-between gap-2"
+            className="mt-3 p-2.5 rounded-xl bg-rose-500/10 border border-rose-500/25 text-rose-200 text-[11px] font-mono flex items-center justify-between gap-2 animate-login-alert"
           >
             <span className="flex items-center gap-1.5 truncate">
-              <AlertTriangle className="w-3 h-3 text-rose-400 shrink-0" />
+              <AlertTriangle className="w-3.5 h-3.5 text-rose-400 shrink-0" />
               <span className="truncate">{cardError}</span>
             </span>
             <button
               type="button"
               onClick={() => setCardError(null)}
-              className="text-rose-400 hover:text-white shrink-0"
+              aria-label="Cerrar error"
+              className="text-rose-400 hover:text-white shrink-0 cursor-pointer"
             >
-              <X className="w-3 h-3" />
+              <X className="w-3.5 h-3.5" />
             </button>
           </div>
         )}
 
         {/* Specs Badges */}
-        <div className="grid grid-cols-2 gap-2 mt-4 pt-3 border-t border-nebula-850 text-xs font-mono tabular-nums text-slate-400">
-          <div className="flex items-center gap-1.5 bg-nebula-950/60 p-2 rounded-lg border border-nebula-800/40">
-            <HardDrive className="w-3.5 h-3.5 text-slate-500" />
-            <span>{server.memoryMb >= 1024 ? `${(server.memoryMb / 1024).toFixed(1)} GB` : `${server.memoryMb} MB`}</span>
+        <div className="grid grid-cols-2 gap-2 mt-4 pt-3.5 border-t border-white/[0.06] text-xs font-mono tabular-nums text-slate-300">
+          <div className="flex items-center gap-2 eh-recessed px-2.5 py-2 rounded-xl">
+            <HardDrive className="w-3.5 h-3.5 text-slate-500 shrink-0" />
+            <span>{ramLabel}</span>
           </div>
 
-          <div className="flex items-center gap-1.5 bg-nebula-950/60 p-2 rounded-lg border border-nebula-800/40">
-            <Cpu className="w-3.5 h-3.5 text-slate-500" />
-            <span>PID: {server.pid ? server.pid : '---'}</span>
+          <div className="flex items-center gap-2 eh-recessed px-2.5 py-2 rounded-xl">
+            <Cpu className="w-3.5 h-3.5 text-slate-500 shrink-0" />
+            <span>PID {server.pid ? server.pid : '---'}</span>
           </div>
         </div>
       </div>
 
       {/* Action Buttons */}
-      <div className="mt-4 pt-3 border-t border-nebula-800 flex items-center justify-between">
+      <div className="mt-4 pt-3.5 border-t border-white/[0.06] flex items-center justify-between gap-2">
         <div className="flex items-center gap-1.5">
           {server.status === 'online' ? (
             <>
-              <button
+              <Button
+                variant="danger"
+                size="xs"
                 disabled={isActing}
                 onClick={handleStop}
                 title="Detener servidor (/stop)"
-                className="p-1.5 rounded-lg bg-orange-950/40 hover:bg-orange-900/60 text-orange-400 border border-orange-500/30 transition-colors active:scale-[0.97] disabled:opacity-50"
+                aria-label="Detener servidor"
               >
                 <Square className="w-3.5 h-3.5" />
-              </button>
-              <button
+              </Button>
+              <Button
+                variant="secondary"
+                size="xs"
                 disabled={isActing}
                 onClick={handleRestart}
                 title="Reiniciar servidor"
-                className="p-1.5 rounded-lg bg-nebula-850 hover:bg-nebula-800 text-slate-300 border border-nebula-700 transition-colors active:scale-[0.97] disabled:opacity-50"
+                aria-label="Reiniciar servidor"
               >
                 <RotateCw className="w-3.5 h-3.5" />
-              </button>
+              </Button>
             </>
           ) : (
-            <button
+            <Button
+              variant="primary"
+              size="xs"
               disabled={isActing}
               onClick={handleStart}
-              title="Iniciar servidor"
-              className="px-3 py-1.5 rounded-lg bg-nebula-accent/20 hover:bg-nebula-accent/30 text-nebula-accent border border-nebula-accent/40 font-semibold text-xs flex items-center gap-1.5 transition-all active:scale-[0.98] disabled:opacity-50"
+              leftIcon={<Play className="w-3 h-3 fill-current" />}
             >
-              <Play className="w-3.5 h-3.5 fill-current" />
-              <span>Iniciar</span>
-            </button>
+              Iniciar
+            </Button>
           )}
-
-          <button
-            onClick={() => onSelect(server)}
-            title="Abrir consola e inspección"
-            className="p-1.5 rounded-lg bg-nebula-850 hover:bg-nebula-800 text-slate-300 border border-nebula-700 transition-colors active:scale-[0.97]"
-          >
-            <Terminal className="w-3.5 h-3.5" />
-          </button>
         </div>
 
-        <button
-          disabled={isDeleting || server.status === 'online'}
-          onClick={handleDelete}
-          title={server.status === 'online' ? 'Detén el servidor antes de eliminarlo' : 'Eliminar instancia'}
-          className="p-1.5 rounded-lg text-slate-500 hover:text-red-400 hover:bg-red-950/30 transition-colors disabled:opacity-30"
-        >
-          <Trash2 className="w-3.5 h-3.5" />
-        </button>
+        <div className="flex items-center gap-1">
+          <Button
+            variant="secondary"
+            size="xs"
+            onClick={(e) => {
+              e.stopPropagation();
+              onSelect(server);
+            }}
+            leftIcon={<Terminal className="w-3.5 h-3.5 text-cyan-400" />}
+          >
+            Consola
+          </Button>
+          <Button
+            variant="ghost"
+            size="xs"
+            disabled={isDeleting}
+            onClick={handleDelete}
+            title="Eliminar instancia"
+            aria-label="Eliminar instancia"
+            className="hover:text-rose-300 hover:bg-rose-500/10"
+          >
+            <Trash2 className="w-3.5 h-3.5" />
+          </Button>
+        </div>
       </div>
     </div>
   );
