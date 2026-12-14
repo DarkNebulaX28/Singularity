@@ -1,4 +1,5 @@
 import path from 'node:path';
+import fs from 'node:fs';
 
 export class SftpPathResolver {
   private readonly rootDir: string;
@@ -40,6 +41,22 @@ export class SftpPathResolver {
 
     if (!isExactRoot && !isInsideRoot) {
       return null;
+    }
+
+    if (fs.existsSync(this.rootDir)) {
+      const realRoot = fs.realpathSync(this.rootDir);
+      let probe = resolved;
+      while (!fs.existsSync(probe)) {
+        const parent = path.dirname(probe);
+        if (parent === probe) break;
+        probe = parent;
+      }
+      if (fs.existsSync(probe)) {
+        const realProbe = fs.realpathSync(probe);
+        if (realProbe !== realRoot && !realProbe.startsWith(realRoot + path.sep)) {
+          return null;
+        }
+      }
     }
 
     return resolved;

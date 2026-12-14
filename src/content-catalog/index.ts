@@ -4,3 +4,4 @@ export * from './providers/modrinth-provider.js';
 export * from './providers/papermc-provider.js';
 export * from './providers/curseforge-provider.js';
 export * from './services/content-installer.js';
+export * from './services/update-checker.js';

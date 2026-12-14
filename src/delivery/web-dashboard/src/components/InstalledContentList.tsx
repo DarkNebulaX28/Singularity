@@ -10,10 +10,25 @@ import {
   AlertCircle,
   CheckCircle2,
   Search,
-  RotateCw
+  RotateCw,
+  ArrowUpCircle
 } from 'lucide-react';
 import { api } from '../services/api-client.js';
 import { useDialog } from '../context/DialogContext.js';
+
+interface UpdateVersionData {
+  id: string;
+  projectId: string;
+  versionNumber: string;
+  fileName: string;
+  downloadUrl: string;
+  hashes?: { sha1?: string; sha512?: string };
+}
+
+interface AvailableUpdateEntry {
+  item: InstalledItemData;
+  latestVersion: UpdateVersionData;
+}
 
 export interface InstalledItemData {
   id: string;
@@ -53,6 +68,10 @@ export const InstalledContentList: React.FC<InstalledContentListProps> = ({
   const [isDragOver, setIsDragOver] = useState(false);
   const [searchQuery, setSearchQuery] = useState('');
   const [typeFilter, setTypeFilter] = useState<'all' | 'plugin' | 'mod' | 'datapack' | 'custom'>('all');
+  const [updatesMap, setUpdatesMap] = useState<Record<string, UpdateVersionData>>({});
+  const [isCheckingUpdates, setIsCheckingUpdates] = useState(false);
+  const [updatingId, setUpdatingId] = useState<string | null>(null);
+  const [isUpdatingAll, setIsUpdatingAll] = useState(false);
   const fileInputRef = useRef<HTMLInputElement>(null);
 
   const isPluginEngine = Boolean(
@@ -158,6 +177,95 @@ export const InstalledContentList: React.FC<InstalledContentListProps> = ({
     } finally {
       setIsDeleting(null);
     }
+  };
+
+  const handleCheckUpdates = async () => {
+    setIsCheckingUpdates(true);
+    try {
+      const res = await api.get<{ instanceId: string; updates: AvailableUpdateEntry[] }>(
+        `/catalog/updates/${serverId}`
+      );
+      const nextMap: Record<string, UpdateVersionData> = {};
+      for (const entry of res.updates || []) {
+        nextMap[entry.item.projectId] = entry.latestVersion;
+      }
+      setUpdatesMap(nextMap);
+      const count = Object.keys(nextMap).length;
+      toast(
+        count > 0
+          ? `${count} actualización(es) disponible(s)`
+          : 'Todo el contenido del catálogo está al día',
+        count > 0 ? 'info' : 'success'
+      );
+    } catch (err: unknown) {
+      toast(err instanceof Error ? err.message : 'Error al buscar actualizaciones', 'error');
+    } finally {
+      setIsCheckingUpdates(false);
+    }
+  };
+
+  const handleUpdateItem = async (item: InstalledItemData, latest: UpdateVersionData) => {
+    setUpdatingId(item.projectId);
+    try {
+      await api.post('/catalog/install', {
+        instanceId: serverId,
+        providerId: item.providerId,
+        projectId: item.projectId,
+        projectType: item.projectType,
+        versionId: latest.id,
+        versionNumber: latest.versionNumber,
+        fileName: latest.fileName,
+        downloadUrl: latest.downloadUrl,
+        hashes: latest.hashes
+      });
+      setUpdatesMap((prev) => {
+        const copy = { ...prev };
+        delete copy[item.projectId];
+        return copy;
+      });
+      toast(`${item.fileName} actualizado a v${latest.versionNumber}`, 'success');
+      await fetchInstalled(true);
+    } catch (err: unknown) {
+      await alert({
+        title: 'Error al Actualizar',
+        message: err instanceof Error ? err.message : 'No se pudo actualizar el elemento',
+        variant: 'error'
+      });
+    } finally {
+      setUpdatingId(null);
+    }
+  };
+
+  const handleUpdateAll = async () => {
+    const entries = items
+      .filter((it) => updatesMap[it.projectId])
+      .map((it) => ({ item: it, latest: updatesMap[it.projectId]! }));
+    if (entries.length === 0) return;
+
+    setIsUpdatingAll(true);
+    let updatedCount = 0;
+    for (const { item, latest } of entries) {
+      try {
+        await api.post('/catalog/install', {
+          instanceId: serverId,
+          providerId: item.providerId,
+          projectId: item.projectId,
+          projectType: item.projectType,
+          versionId: latest.id,
+          versionNumber: latest.versionNumber,
+          fileName: latest.fileName,
+          downloadUrl: latest.downloadUrl,
+          hashes: latest.hashes
+        });
+        updatedCount++;
+      } catch {
+        // continue remaining updates
+      }
+    }
+    setUpdatesMap({});
+    setIsUpdatingAll(false);
+    toast(`${updatedCount} elemento(s) actualizado(s) correctamente`, 'success');
+    await fetchInstalled(true);
   };
 
   const filteredItems = useMemo(() => {
@@ -266,6 +374,29 @@ export const InstalledContentList: React.FC<InstalledContentListProps> = ({
           >
             <RotateCw className={`w-4 h-4 ${isRefreshing ? 'animate-spin text-nebula-cyber' : ''}`} />
           </button>
+
+          <button
+            type="button"
+            onClick={handleCheckUpdates}
+            disabled={isCheckingUpdates || items.length === 0}
+            className="flex items-center gap-1.5 px-3 py-1.5 bg-nebula-950 hover:bg-nebula-800 text-nebula-cyber border border-nebula-cyber/30 text-xs font-semibold rounded-lg shadow-sm transition-all disabled:opacity-50"
+            title="Buscar nuevas versiones compatibles en Modrinth/CurseForge"
+          >
+            <ArrowUpCircle className={`w-3.5 h-3.5 ${isCheckingUpdates ? 'animate-pulse' : ''}`} />
+            <span>{isCheckingUpdates ? 'Buscando...' : 'Buscar Actualizaciones'}</span>
+          </button>
+
+          {Object.keys(updatesMap).length > 1 && (
+            <button
+              type="button"
+              onClick={handleUpdateAll}
+              disabled={isUpdatingAll}
+              className="flex items-center gap-1.5 px-3 py-1.5 bg-amber-500/20 hover:bg-amber-500/30 text-amber-300 border border-amber-500/40 text-xs font-semibold rounded-lg shadow-sm transition-all disabled:opacity-50"
+            >
+              <ArrowUpCircle className="w-3.5 h-3.5" />
+              <span>{isUpdatingAll ? 'Actualizando...' : `Actualizar Todo (${Object.keys(updatesMap).length})`}</span>
+            </button>
+          )}
 
           <button
             type="button"
@@ -421,14 +552,33 @@ export const InstalledContentList: React.FC<InstalledContentListProps> = ({
                 </div>
               </div>
 
-              <button
-                disabled={isDeleting === item.projectId}
-                onClick={() => handleUninstall(item.projectId, item.fileName)}
-                title="Desinstalar y eliminar archivo"
-                className="p-2 rounded-lg text-slate-500 hover:text-rose-400 hover:bg-rose-950/40 transition-colors disabled:opacity-40 shrink-0"
-              >
-                <Trash2 className="w-4 h-4" />
-              </button>
+              <div className="flex items-center gap-1.5 shrink-0">
+                {updatesMap[item.projectId] && (
+                  <button
+                    type="button"
+                    disabled={updatingId === item.projectId || isUpdatingAll}
+                    onClick={() => handleUpdateItem(item, updatesMap[item.projectId]!)}
+                    title={`Actualizar a v${updatesMap[item.projectId]!.versionNumber}`}
+                    className="flex items-center gap-1 px-2.5 py-1.5 rounded-lg bg-amber-500/15 hover:bg-amber-500/25 text-amber-300 border border-amber-500/30 text-[11px] font-semibold transition-colors disabled:opacity-40"
+                  >
+                    <ArrowUpCircle className="w-3.5 h-3.5" />
+                    <span>
+                      {updatingId === item.projectId
+                        ? 'Actualizando...'
+                        : `v${updatesMap[item.projectId]!.versionNumber}`}
+                    </span>
+                  </button>
+                )}
+
+                <button
+                  disabled={isDeleting === item.projectId}
+                  onClick={() => handleUninstall(item.projectId, item.fileName)}
+                  title="Desinstalar y eliminar archivo"
+                  className="p-2 rounded-lg text-slate-500 hover:text-rose-400 hover:bg-rose-950/40 transition-colors disabled:opacity-40 shrink-0"
+                >
+                  <Trash2 className="w-4 h-4" />
+                </button>
+              </div>
             </div>
           ))}
         </div>

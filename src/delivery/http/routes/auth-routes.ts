@@ -1,5 +1,7 @@
 import type { FastifyPluginAsync } from 'fastify';
+import { z } from 'zod';
 import type { AuthService } from '../../../auth-identity/services/auth-service.js';
+import type { AuditLogRepository } from '../../../auth-identity/repositories/audit-log-repository.js';
 import { createAuthHook, requireRole } from '../middleware/auth-hook.js';
 import type {
   CreateUserRequest,
@@ -9,6 +11,7 @@ import type {
 
 export interface AuthRoutesOptions {
   authService: AuthService;
+  auditRepo?: AuditLogRepository;
 }
 
 interface LoginAttemptRecord {
@@ -18,9 +21,61 @@ interface LoginAttemptRecord {
 
 const LOGIN_WINDOW_MS = 60_000;
 const MAX_FAILED_ATTEMPTS = 10;
+const MAX_TRACKED_KEYS = 10_000;
+
+const loginSchema = z.object({
+  username: z.string().trim().min(1, 'Usuario requerido').max(64),
+  password: z.string().min(1, 'Contraseña requerida').max(256)
+});
+
+const updateProfileSchema = z.object({
+  displayName: z.string().trim().max(64).optional(),
+  minecraftUsername: z.string().trim().max(32).optional()
+});
+
+const changePasswordSchema = z.object({
+  userId: z.string().trim().min(1),
+  currentPassword: z.string().min(1).max(256),
+  newPassword: z.string().min(8, 'La contraseña debe tener al menos 8 caracteres').max(256)
+});
+
+const createUserSchema = z.object({
+  username: z.string().trim().min(2).max(64),
+  password: z.string().min(8).max(256),
+  role: z.enum(['ADMIN', 'OPERATOR', 'VIEWER']),
+  mustChangePassword: z.boolean().optional(),
+  isActive: z.boolean().optional(),
+  displayName: z.string().trim().max(64).optional(),
+  minecraftUsername: z.string().trim().max(32).optional(),
+  allowedServers: z.array(z.string().min(1).max(64)).optional()
+});
+
+const updateUserSchema = z.object({
+  role: z.enum(['ADMIN', 'OPERATOR', 'VIEWER']).optional(),
+  isActive: z.boolean().optional(),
+  mustChangePassword: z.boolean().optional(),
+  displayName: z.string().trim().max(64).optional(),
+  minecraftUsername: z.string().trim().max(32).optional(),
+  allowedServers: z.array(z.string().min(1).max(64)).optional(),
+  newPassword: z.string().min(8).max(256).optional()
+});
+
+function pruneExpiredLoginAttempts(map: Map<string, LoginAttemptRecord>, now: number): void {
+  if (map.size < 500) return;
+  for (const [k, v] of map.entries()) {
+    if (now >= v.resetAt) {
+      map.delete(k);
+    }
+  }
+  while (map.size >= MAX_TRACKED_KEYS) {
+    const oldestKey = map.keys().next().value;
+    if (!oldestKey) break;
+    map.delete(oldestKey);
+  }
+}
 
 export const authRoutes: FastifyPluginAsync<AuthRoutesOptions> = async (fastify, opts) => {
-  const { authService } = opts;
+  const { authService, auditRepo } = opts;
   const authenticate = createAuthHook(authService);
   const loginAttempts = new Map<string, LoginAttemptRecord>();
 
@@ -28,14 +83,16 @@ export const authRoutes: FastifyPluginAsync<AuthRoutesOptions> = async (fastify,
   fastify.post<{
     Body: { username: string; password: string };
   }>('/login', async (request, reply) => {
-    const { username, password } = request.body || {};
-    if (!username || !password) {
+    const parsed = loginSchema.safeParse(request.body || {});
+    if (!parsed.success) {
       return reply.status(400).send({ error: 'Usuario y contraseña requeridos' });
     }
+    const { username, password } = parsed.data;
 
     const clientIp = request.ip || 'unknown';
     const rateKey = `${clientIp}:${username.toLowerCase()}`;
     const now = Date.now();
+    pruneExpiredLoginAttempts(loginAttempts, now);
     const record = loginAttempts.get(rateKey);
 
     if (record && now < record.resetAt && record.failures >= MAX_FAILED_ATTEMPTS) {
@@ -48,6 +105,13 @@ export const authRoutes: FastifyPluginAsync<AuthRoutesOptions> = async (fastify,
     try {
       const result = await authService.login(username, password);
       loginAttempts.delete(rateKey);
+      auditRepo?.record({
+        actorId: result.user.id,
+        actorUsername: result.user.username,
+        action: 'AUTH_LOGIN',
+        targetType: 'auth',
+        ip: clientIp
+      });
       return reply.status(200).send(result);
     } catch (err: unknown) {
       const current = loginAttempts.get(rateKey);
@@ -95,8 +159,13 @@ export const authRoutes: FastifyPluginAsync<AuthRoutesOptions> = async (fastify,
       return reply.status(401).send({ error: 'No autenticado' });
     }
 
+    const parsed = updateProfileSchema.safeParse(request.body || {});
+    if (!parsed.success) {
+      return reply.status(400).send({ error: parsed.error.issues[0]?.message || 'Datos de perfil inválidos' });
+    }
+
     try {
-      const updated = await authService.updateProfile(request.user.userId, request.body || {});
+      const updated = await authService.updateProfile(request.user.userId, parsed.data);
       return reply.status(200).send(updated);
     } catch (err: unknown) {
       const message = err instanceof Error ? err.message : 'Error al actualizar perfil';
@@ -108,10 +177,11 @@ export const authRoutes: FastifyPluginAsync<AuthRoutesOptions> = async (fastify,
   fastify.post<{
     Body: { userId: string; currentPassword: string; newPassword: string };
   }>('/change-password', { preHandler: [authenticate] }, async (request, reply) => {
-    const { userId, currentPassword, newPassword } = request.body || {};
-    if (!userId || !currentPassword || !newPassword) {
-      return reply.status(400).send({ error: 'Todos los campos son requeridos' });
+    const parsed = changePasswordSchema.safeParse(request.body || {});
+    if (!parsed.success) {
+      return reply.status(400).send({ error: parsed.error.issues[0]?.message || 'Todos los campos son requeridos' });
     }
+    const { userId, currentPassword, newPassword } = parsed.data;
 
     // Only allow changing own password unless ADMIN
     if (request.user?.role !== 'ADMIN' && request.user?.userId !== userId) {
@@ -120,6 +190,14 @@ export const authRoutes: FastifyPluginAsync<AuthRoutesOptions> = async (fastify,
 
     try {
       await authService.changePassword(userId, currentPassword, newPassword);
+      auditRepo?.record({
+        actorId: request.user?.userId || userId,
+        actorUsername: request.user?.username || 'unknown',
+        action: 'AUTH_CHANGE_PASSWORD',
+        targetType: 'user',
+        targetId: userId,
+        ip: request.ip
+      });
       return reply.status(200).send({ message: 'Contraseña actualizada exitosamente' });
     } catch (err: unknown) {
       const message = err instanceof Error ? err.message : 'Error al cambiar contraseña';
@@ -144,8 +222,21 @@ export const authRoutes: FastifyPluginAsync<AuthRoutesOptions> = async (fastify,
     '/users',
     { preHandler: [authenticate, requireRole(['ADMIN'])] },
     async (request, reply) => {
+      const parsed = createUserSchema.safeParse(request.body || {});
+      if (!parsed.success) {
+        return reply.status(400).send({ error: parsed.error.issues[0]?.message || 'Datos de usuario inválidos' });
+      }
       try {
-        const created = await authService.createUser(request.body);
+        const created = await authService.createUser(parsed.data);
+        auditRepo?.record({
+          actorId: request.user?.userId || 'system',
+          actorUsername: request.user?.username || 'system',
+          action: 'USER_CREATE',
+          targetType: 'user',
+          targetId: created.id,
+          details: `${created.username} (${created.role})`,
+          ip: request.ip
+        });
         return reply.status(201).send(created);
       } catch (err: unknown) {
         const message = err instanceof Error ? err.message : 'Error al crear usuario';
@@ -166,8 +257,13 @@ export const authRoutes: FastifyPluginAsync<AuthRoutesOptions> = async (fastify,
         return reply.status(401).send({ error: 'No autenticado' });
       }
 
+      const parsed = updateUserSchema.safeParse(request.body || {});
+      if (!parsed.success) {
+        return reply.status(400).send({ error: parsed.error.issues[0]?.message || 'Datos de actualización inválidos' });
+      }
+
       try {
-        const updated = await authService.updateUser(request.user.userId, request.params.id, request.body || {});
+        const updated = await authService.updateUser(request.user.userId, request.params.id, parsed.data);
         return reply.status(200).send(updated);
       } catch (err: unknown) {
         const message = err instanceof Error ? err.message : 'Error al actualizar usuario';
@@ -189,11 +285,32 @@ export const authRoutes: FastifyPluginAsync<AuthRoutesOptions> = async (fastify,
 
       try {
         await authService.deleteUser(request.user.userId, request.params.id);
+        auditRepo?.record({
+          actorId: request.user.userId,
+          actorUsername: request.user.username,
+          action: 'USER_DELETE',
+          targetType: 'user',
+          targetId: request.params.id,
+          ip: request.ip
+        });
         return reply.status(200).send({ success: true, message: 'Usuario eliminado exitosamente' });
       } catch (err: unknown) {
         const message = err instanceof Error ? err.message : 'Error al eliminar usuario';
         return reply.status(400).send({ error: message });
       }
+    }
+  );
+
+  // Protected (ADMIN only): Read audit logs
+  fastify.get<{
+    Querystring: { limit?: string };
+  }>(
+    '/audit-logs',
+    { preHandler: [authenticate, requireRole(['ADMIN'])] },
+    async (request, reply) => {
+      const limit = request.query.limit ? parseInt(request.query.limit, 10) : 100;
+      const logs = auditRepo ? auditRepo.list(Number.isFinite(limit) ? limit : 100) : [];
+      return reply.status(200).send(logs);
     }
   );
 };

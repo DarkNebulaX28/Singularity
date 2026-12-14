@@ -28,6 +28,7 @@ export class SftpServer {
   private server: any = null;
   private running = false;
   private activeClients = new Set<any>();
+  private readonly failedAuthAttempts = new Map<string, { failures: number; resetAt: number }>();
 
   constructor(options: SftpServerOptions) {
     this.authService = options.authService;
@@ -97,8 +98,22 @@ export class SftpServer {
             return ctx.reject(['password']);
           }
 
+          const remoteAddr = (client as any)._sock?.remoteAddress || 'unknown';
+          const rateKey = `${remoteAddr}:${String(ctx.username || '').toLowerCase()}`;
+          const now = Date.now();
+          if (this.failedAuthAttempts.size > 500) {
+            for (const [k, v] of this.failedAuthAttempts.entries()) {
+              if (now >= v.resetAt) this.failedAuthAttempts.delete(k);
+            }
+          }
+          const existing = this.failedAuthAttempts.get(rateKey);
+          if (existing && now < existing.resetAt && existing.failures >= 10) {
+            return ctx.reject();
+          }
+
           try {
             const loginResult = await this.authService.login(ctx.username, ctx.password);
+            this.failedAuthAttempts.delete(rateKey);
             authenticatedUser = {
               username: loginResult.user.username,
               role: loginResult.user.role,
@@ -106,6 +121,12 @@ export class SftpServer {
             };
             ctx.accept();
           } catch {
+            const cur = this.failedAuthAttempts.get(rateKey);
+            if (!cur || now >= cur.resetAt) {
+              this.failedAuthAttempts.set(rateKey, { failures: 1, resetAt: now + 60_000 });
+            } else {
+              cur.failures += 1;
+            }
             ctx.reject();
           }
         });

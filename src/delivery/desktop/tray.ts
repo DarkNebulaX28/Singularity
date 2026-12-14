@@ -244,9 +244,17 @@ export class TrayManager {
           click: async () => {
             const p = path.join(this.serversDir, server.id);
             const activeProfile = this.connectionManager?.getActiveProfile();
+            let fallbackSftpHost = '127.0.0.1';
+            if (activeProfile?.url) {
+              try {
+                fallbackSftpHost = new URL(activeProfile.url).hostname;
+              } catch {
+                fallbackSftpHost = '127.0.0.1';
+              }
+            }
             await this.ideBridge.openInIde(p, 'antigravity', {
               isRemote: activeProfile?.type === 'remote',
-              sftpHost: activeProfile?.sftpHost || '157.137.223.54',
+              sftpHost: activeProfile?.sftpHost || fallbackSftpHost,
               sftpPort: activeProfile?.sftpPort || 2022,
               username: 'admin',
               serverName: server.name

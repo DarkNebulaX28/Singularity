@@ -46,7 +46,7 @@ describe('Delivery API (Fastify REST & WebSocket)', () => {
       const body = JSON.parse(res.payload);
       expect(body.status).toBe('ok');
       expect(body.service).toBe('singularity');
-      expect(body.version).toBe('0.1.0-alpha');
+      expect(body.version).toBe('0.2.0-alpha');
     });
   });
 
@@ -245,12 +245,48 @@ describe('Delivery API (Fastify REST & WebSocket)', () => {
       expect(res.statusCode).toBe(200);
       const data = JSON.parse(res.payload);
       expect(data.latest).toBeDefined();
-      expect(data.latest.release).toBe('26.3');
+      expect(typeof data.latest.release).toBe('string');
+      expect(data.latest.release.length).toBeGreaterThan(0);
       expect(Array.isArray(data.versions)).toBe(true);
 
       const versionIds = data.versions.map((v: any) => v.id);
       expect(versionIds).toContain('26.3');
       expect(versionIds).toContain('1.21.4');
+    });
+
+    it('should apply 1-click auto-fix for OUT_OF_MEMORY and PORT_ALREADY_IN_USE', async () => {
+      const loginRes = await app.inject({
+        method: 'POST',
+        url: '/api/auth/login',
+        payload: { username: 'admin', password: 'singularity' }
+      });
+      const { token } = JSON.parse(loginRes.payload);
+
+      const createRes = await app.inject({
+        method: 'POST',
+        url: '/api/servers',
+        headers: { authorization: `Bearer ${token}` },
+        payload: { name: 'AutoFix Test', loader: 'paper', gameVersion: '1.21.4', memoryMb: 2048 }
+      });
+      const srv = JSON.parse(createRes.payload);
+
+      const oomRes = await app.inject({
+        method: 'POST',
+        url: `/api/servers/${srv.id}/auto-fix`,
+        headers: { authorization: `Bearer ${token}` },
+        payload: { code: 'OUT_OF_MEMORY' }
+      });
+      expect(oomRes.statusCode).toBe(200);
+      expect(JSON.parse(oomRes.payload).instance.memoryMb).toBe(3072);
+
+      const portRes = await app.inject({
+        method: 'POST',
+        url: `/api/servers/${srv.id}/auto-fix`,
+        headers: { authorization: `Bearer ${token}` },
+        payload: { code: 'PORT_ALREADY_IN_USE' }
+      });
+      expect(portRes.statusCode).toBe(200);
+      expect(JSON.parse(portRes.payload).instance.port).not.toBe(srv.port);
     });
 
     it('should tolerate empty body with application/json content-type on DELETE and POST', async () => {

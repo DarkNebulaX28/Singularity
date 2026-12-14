@@ -1,6 +1,7 @@
 import { describe, it, expect, beforeEach, afterEach, vi } from 'vitest';
 import path from 'node:path';
 import fs from 'node:fs/promises';
+import { createHash } from 'node:crypto';
 import { ContentInstallerService } from '../../src/content-catalog/services/content-installer.js';
 import type { InstallContentRequest } from '../../src/content-catalog/models/catalog-item.js';
 
@@ -57,7 +58,7 @@ describe('ContentInstallerService', () => {
       fileName: 'fabric-api-0.92.0.jar',
       downloadUrl: 'https://example.com/fabric-api-0.92.0.jar',
       hashes: {
-        sha1: 'test-sha1'
+        sha1: createHash('sha1').update(mockFileContent).digest('hex')
       }
     };
 
@@ -347,5 +348,128 @@ describe('ContentInstallerService', () => {
     const modFile = path.join(instanceDir, 'mods', 'Chunky-Fabric-1.4.27.jar');
     const existsInMods = await fs.access(modFile).then(() => true).catch(() => false);
     expect(existsInMods).toBe(true);
+  });
+
+  it('should reject file when SHA-1 hash verification fails', async () => {
+    const mockFileContent = Buffer.from('corrupted-or-tampered-bytes');
+    globalThis.fetch = vi.fn().mockResolvedValue({
+      ok: true,
+      status: 200,
+      body: createMockStream(mockFileContent)
+    } as unknown as Response);
+
+    const request: InstallContentRequest = {
+      instanceId,
+      providerId: 'modrinth',
+      projectId: 'hash-test',
+      projectType: 'mod',
+      versionId: 'v1',
+      versionNumber: '1.0.0',
+      fileName: 'tampered.jar',
+      downloadUrl: 'https://example.com/tampered.jar',
+      hashes: {
+        sha1: '0000000000000000000000000000000000000000'
+      }
+    };
+
+    await expect(installer.install(request)).rejects.toThrow(/Verificación de integridad/);
+  });
+
+  it('should block SSRF HTTP 302 redirect targeting localhost', async () => {
+    globalThis.fetch = vi.fn().mockResolvedValue({
+      ok: false,
+      status: 302,
+      headers: new Headers({ location: 'http://127.0.0.1:8080/internal' })
+    } as unknown as Response);
+
+    const request: InstallContentRequest = {
+      instanceId,
+      providerId: 'modrinth',
+      projectId: 'ssrf-redirect',
+      projectType: 'mod',
+      versionId: 'v1',
+      versionNumber: '1.0.0',
+      fileName: 'redirect.jar',
+      downloadUrl: 'https://example.com/redirect.jar'
+    };
+
+    await expect(installer.install(request)).rejects.toThrow(/SSRF/);
+  });
+
+  it('should automatically resolve and install required Modrinth dependencies', async () => {
+    await fs.writeFile(
+      path.join(instanceDir, 'singularity-instance.json'),
+      JSON.stringify({ loader: 'fabric', gameVersion: '1.21.4' })
+    );
+
+    const modBytes = Buffer.from('sodium-extra-bytes');
+    const depBytes = Buffer.from('fabric-api-dep-bytes');
+
+    globalThis.fetch = vi
+      .fn()
+      // 1. Download primary mod
+      .mockResolvedValueOnce({
+        ok: true,
+        status: 200,
+        body: createMockStream(modBytes)
+      } as unknown as Response)
+      // 2. Lookup primary mod version dependencies
+      .mockResolvedValueOnce({
+        ok: true,
+        status: 200,
+        json: async () => ({
+          dependencies: [{ project_id: 'fabric-api', version_id: 'ver_fapi', dependency_type: 'required' }]
+        })
+      } as unknown as Response)
+      // 3. Lookup dependency version details
+      .mockResolvedValueOnce({
+        ok: true,
+        status: 200,
+        json: async () => ({
+          id: 'ver_fapi',
+          project_id: 'fabric-api',
+          version_number: '0.110.0',
+          files: [
+            {
+              url: 'https://cdn.modrinth.com/data/fabric-api/fabric-api-0.110.0.jar',
+              filename: 'fabric-api-0.110.0.jar',
+              primary: true,
+              hashes: { sha1: createHash('sha1').update(depBytes).digest('hex') }
+            }
+          ]
+        })
+      } as unknown as Response)
+      // 4. Download dependency jar
+      .mockResolvedValueOnce({
+        ok: true,
+        status: 200,
+        body: createMockStream(depBytes)
+      } as unknown as Response)
+      // 5. Dependency version dependencies lookup (empty)
+      .mockResolvedValueOnce({
+        ok: true,
+        status: 200,
+        json: async () => ({ dependencies: [] })
+      } as unknown as Response);
+
+    const request: InstallContentRequest = {
+      instanceId,
+      providerId: 'modrinth',
+      projectId: 'lithium',
+      projectType: 'mod',
+      versionId: 'ver_lithium',
+      versionNumber: '0.14.0',
+      fileName: 'lithium-fabric-0.14.0.jar',
+      downloadUrl: 'https://cdn.modrinth.com/data/lithium/lithium-fabric-0.14.0.jar',
+      hashes: { sha1: createHash('sha1').update(modBytes).digest('hex') }
+    };
+
+    await installer.install(request);
+
+    const manifest = await installer.getManifest(instanceId);
+    expect(manifest.installedItems.some((i) => i.projectId === 'lithium')).toBe(true);
+    expect(manifest.installedItems.some((i) => i.projectId === 'fabric-api')).toBe(true);
+    const depExists = await fs.access(path.join(instanceDir, 'mods', 'fabric-api-0.110.0.jar')).then(() => true).catch(() => false);
+    expect(depExists).toBe(true);
   });
 });

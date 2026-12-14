@@ -376,7 +376,7 @@ export const ConnectionSwitcherModal: React.FC<ConnectionSwitcherModalProps> = (
                   <label className="block text-[11px] text-slate-400 mb-1">Host SFTP (Opcional)</label>
                   <input
                     type="text"
-                    placeholder="157.137.223.54 o dominio"
+                    placeholder="vps.ejemplo.com o IP"
                     value={formSftpHost}
                     onChange={(e) => setFormSftpHost(e.target.value)}
                     className="w-full px-3 py-1.5 text-xs bg-nebula-900 border border-nebula-800 rounded-lg text-slate-100 focus:outline-none focus:border-nebula-cyber font-mono"

@@ -1,6 +1,7 @@
 import path from 'node:path';
 import fs from 'node:fs/promises';
 import { createWriteStream } from 'node:fs';
+import { createHash } from 'node:crypto';
 import { pipeline } from 'node:stream/promises';
 import { Readable } from 'node:stream';
 import type { ReadableStream as WebReadableStream } from 'node:stream/web';
@@ -29,16 +30,27 @@ function validateSafeDownloadUrl(rawUrl: string): string {
     throw new Error(`Protocolo no permitido en URL de descarga: ${parsed.protocol}`);
   }
 
-  const host = parsed.hostname.toLowerCase();
+  const host = parsed.hostname.toLowerCase().replace(/^\[|\]$/g, '');
   const isPrivateOrLoopback =
     host === 'localhost' ||
+    host.endsWith('.localhost') ||
     host === '127.0.0.1' ||
+    host.startsWith('127.') ||
     host === '0.0.0.0' ||
-    host === '[::1]' ||
+    host.startsWith('0.') ||
+    host === '::1' ||
+    host === '::' ||
+    host.startsWith('::ffff:') ||
+    host.startsWith('fc') ||
+    host.startsWith('fd') ||
+    host.startsWith('fe80') ||
     host === '169.254.169.254' ||
+    host.startsWith('169.254.') ||
     host.startsWith('10.') ||
     host.startsWith('192.168.') ||
-    /^172\.(1[6-9]|2\d|3[0-1])\./.test(host);
+    /^172\.(1[6-9]|2\d|3[0-1])\./.test(host) ||
+    /^0x[0-9a-f]+$/i.test(host) ||
+    /^\d+$/.test(host);
 
   if (isPrivateOrLoopback) {
     throw new Error('Acceso denegado: No se permiten descargas desde direcciones locales o redes privadas (SSRF).');
@@ -47,16 +59,73 @@ function validateSafeDownloadUrl(rawUrl: string): string {
   return parsed.toString();
 }
 
-async function downloadFile(url: string, destPath: string): Promise<void> {
+async function safeFetch(
+  rawUrl: string,
+  headers: Record<string, string> = { 'User-Agent': 'NebulaX-Singularity/0.1.3 (contact@nebulaxstudio.top)' },
+  maxRedirects = 5,
+  timeoutMs = 30_000
+): Promise<Response> {
+  let currentUrl = validateSafeDownloadUrl(rawUrl);
+
+  for (let i = 0; i <= maxRedirects; i++) {
+    const res = await fetch(currentUrl, {
+      headers,
+      redirect: 'manual',
+      signal: AbortSignal.timeout(timeoutMs)
+    });
+
+    if (res.status >= 300 && res.status < 400) {
+      const location = res.headers.get('location');
+      if (!location) {
+        throw new Error(`Redirección HTTP ${res.status} sin cabecera Location`);
+      }
+      const nextUrl = new URL(location, currentUrl).toString();
+      currentUrl = validateSafeDownloadUrl(nextUrl);
+      continue;
+    }
+
+    return res;
+  }
+
+  throw new Error('Demasiadas redirecciones al descargar recurso');
+}
+
+async function verifyFileHash(
+  filePath: string,
+  hashes?: { sha1?: string; sha512?: string }
+): Promise<void> {
+  if (!hashes) return;
+
+  let algo: 'sha512' | 'sha1' | null = null;
+  let expected = '';
+  if (hashes.sha512 && /^[0-9a-f]{128}$/i.test(hashes.sha512)) {
+    algo = 'sha512';
+    expected = hashes.sha512.toLowerCase();
+  } else if (hashes.sha1 && /^[0-9a-f]{40}$/i.test(hashes.sha1)) {
+    algo = 'sha1';
+    expected = hashes.sha1.toLowerCase();
+  }
+
+  if (!algo) return;
+
+  const data = await fs.readFile(filePath);
+  const actual = createHash(algo).update(data).digest('hex').toLowerCase();
+  if (actual !== expected) {
+    await fs.rm(filePath, { force: true }).catch(() => {});
+    throw new Error(`Verificación de integridad (${algo.toUpperCase()}) fallida para ${path.basename(filePath)}`);
+  }
+}
+
+async function downloadFile(
+  url: string,
+  destPath: string,
+  hashes?: { sha1?: string; sha512?: string }
+): Promise<void> {
   const safeUrl = validateSafeDownloadUrl(url);
   await fs.mkdir(path.dirname(destPath), { recursive: true });
   const tempPath = `${destPath}.tmp-${Date.now()}`;
 
-  const res = await fetch(safeUrl, {
-    headers: {
-      'User-Agent': 'NebulaX-Singularity/0.1.0 (contact@nebulaxstudio.top)'
-    }
-  });
+  const res = await safeFetch(safeUrl);
 
   if (!res.ok || !res.body) {
     throw new Error(`Error HTTP ${res.status} al descargar archivo desde ${url}`);
@@ -64,6 +133,7 @@ async function downloadFile(url: string, destPath: string): Promise<void> {
 
   const fileStream = createWriteStream(tempPath);
   await pipeline(Readable.fromWeb(res.body as WebReadableStream), fileStream);
+  await verifyFileHash(tempPath, hashes);
   await fs.rename(tempPath, destPath);
 }
 
@@ -250,12 +320,106 @@ export class ContentInstallerService {
     await fs.writeFile(manifestPath, JSON.stringify(manifest, null, 2), 'utf8');
   }
 
-  async install(request: InstallContentRequest): Promise<InstalledItem> {
+  private async resolveAndInstallModrinthDependencies(
+    parentRequest: InstallContentRequest,
+    serverLoader: string | null,
+    visitedProjects: Set<string>,
+    depth: number
+  ): Promise<void> {
+    try {
+      const versionUrl = `https://api.modrinth.com/v2/version/${encodeURIComponent(parentRequest.versionId)}`;
+      const res = await safeFetch(versionUrl);
+      if (!res.ok || typeof (res as { json?: unknown }).json !== 'function') return;
+
+      const versionData = (await res.json()) as {
+        dependencies?: Array<{
+          version_id?: string | null;
+          project_id?: string | null;
+          dependency_type?: string;
+        }>;
+      };
+
+      const requiredDeps = (versionData.dependencies || []).filter(
+        (d) => d.dependency_type === 'required' && (d.project_id || d.version_id)
+      );
+      if (requiredDeps.length === 0) return;
+
+      const currentManifest = await this.getStoredManifest(parentRequest.instanceId);
+      const installedProjectIds = new Set(currentManifest.installedItems.map((i) => i.projectId));
+
+      for (const dep of requiredDeps) {
+        const depProjectId = dep.project_id || undefined;
+        if (depProjectId && (visitedProjects.has(depProjectId) || installedProjectIds.has(depProjectId))) {
+          continue;
+        }
+
+        type ModrinthVersionLookup = {
+          id: string;
+          project_id: string;
+          version_number: string;
+          files: Array<{ url: string; filename: string; primary?: boolean; hashes?: { sha1?: string; sha512?: string } }>;
+        };
+        let depVersion: ModrinthVersionLookup | null = null;
+
+        if (dep.version_id) {
+          const depVerRes = await safeFetch(`https://api.modrinth.com/v2/version/${encodeURIComponent(dep.version_id)}`);
+          if (depVerRes.ok && typeof (depVerRes as { json?: unknown }).json === 'function') {
+            depVersion = (await depVerRes.json()) as ModrinthVersionLookup;
+          }
+        } else if (depProjectId) {
+          const loadersParam = serverLoader ? `?loaders=${encodeURIComponent(JSON.stringify([serverLoader]))}` : '';
+          const depProjRes = await safeFetch(
+            `https://api.modrinth.com/v2/project/${encodeURIComponent(depProjectId)}/version${loadersParam}`
+          );
+          if (depProjRes.ok && typeof (depProjRes as { json?: unknown }).json === 'function') {
+            const list = (await depProjRes.json()) as ModrinthVersionLookup[];
+            depVersion = list[0] ?? null;
+          }
+        }
+
+        const resolvedDep = depVersion as ModrinthVersionLookup | null;
+        if (!resolvedDep || visitedProjects.has(resolvedDep.project_id) || installedProjectIds.has(resolvedDep.project_id)) {
+          continue;
+        }
+
+        const file =
+          resolvedDep.files?.find((f) => f.primary) ??
+          resolvedDep.files?.[0];
+        if (!file?.url || !file?.filename) continue;
+
+        await this.install(
+          {
+            instanceId: parentRequest.instanceId,
+            providerId: 'modrinth',
+            projectId: resolvedDep.project_id,
+            projectType: parentRequest.projectType,
+            versionId: resolvedDep.id,
+            versionNumber: resolvedDep.version_number,
+            fileName: file.filename,
+            downloadUrl: file.url,
+            hashes: file.hashes
+          },
+          visitedProjects,
+          depth + 1
+        );
+        installedProjectIds.add(resolvedDep.project_id);
+      }
+    } catch {
+      // Non-fatal: dependency resolution should never break primary install when offline/mocked
+    }
+  }
+
+  async install(
+    request: InstallContentRequest,
+    visitedProjects: Set<string> = new Set(),
+    depth: number = 0
+  ): Promise<InstalledItem> {
     const safeFileName = path.basename(request.fileName.trim());
     if (!safeFileName || safeFileName === '.' || safeFileName === '..') {
       throw new Error('Nombre de archivo inválido para instalación.');
     }
     const safeDownloadUrl = validateSafeDownloadUrl(request.downloadUrl);
+    visitedProjects.add(request.projectId);
     let sanitizedRequest: InstallContentRequest = {
       ...request,
       fileName: safeFileName,
@@ -493,12 +657,8 @@ export class ContentInstallerService {
     const finalPath = path.join(destinationDir, sanitizedRequest.fileName);
     const tempPath = path.join(destinationDir, `temp-${Date.now()}-${sanitizedRequest.fileName}`);
 
-    // Download content stream
-    const res = await fetch(sanitizedRequest.downloadUrl, {
-      headers: {
-        'User-Agent': 'NebulaX-Singularity/0.1.0 (contact@nebulaxstudio.top)'
-      }
-    });
+    // Download content stream with SSRF redirect guard & hash verification
+    const res = await safeFetch(sanitizedRequest.downloadUrl);
 
     if (!res.ok || !res.body) {
       throw new Error(
@@ -509,6 +669,7 @@ export class ContentInstallerService {
     // Write file atomically
     const fileStream = createWriteStream(tempPath);
     await pipeline(Readable.fromWeb(res.body as WebReadableStream), fileStream);
+    await verifyFileHash(tempPath, sanitizedRequest.hashes);
     await fs.rename(tempPath, finalPath);
 
     // If installing a datapack, also mirror it into <level-name>/datapacks/ so Minecraft loads it automatically
@@ -558,6 +719,10 @@ export class ContentInstallerService {
       updatedAt: new Date().toISOString()
     });
 
+    if (sanitizedRequest.providerId === 'modrinth' && depth < 2 && sanitizedRequest.versionId) {
+      await this.resolveAndInstallModrinthDependencies(sanitizedRequest, serverLoader, visitedProjects, depth);
+    }
+
     return installedItem;
   }
 
@@ -572,11 +737,7 @@ export class ContentInstallerService {
     const tempExtractDir = path.join(instanceDir, `temp-unpack-${Date.now()}`);
 
     // Download modpack archive
-    const res = await fetch(request.downloadUrl, {
-      headers: {
-        'User-Agent': 'NebulaX-Singularity/0.1.0 (contact@nebulaxstudio.top)'
-      }
-    });
+    const res = await safeFetch(request.downloadUrl);
 
     if (!res.ok || !res.body) {
       throw new Error(
@@ -626,7 +787,7 @@ export class ContentInstallerService {
             continue;
           }
           downloadTasks.push(async () => {
-            await downloadFile(downloadUrl, targetFile);
+            await downloadFile(downloadUrl, targetFile, file.hashes);
             downloadedCount++;
           });
         }

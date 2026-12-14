@@ -8,13 +8,13 @@
 
 | Module ID | Responsabilidad | Dependencias |
 |---|---|---|
-| `auth-identity` | Cuentas locales, roles (*Admin*, *Operator*, *Viewer*), tokens JWT / sesiones seguras, hashing de contraseñas. | — |
+| `auth-identity` | Cuentas locales, roles (*Admin*, *Operator*, *Viewer*), tokens JWT (`HS256` estricto), hashing `scrypt`, persistencia SQLite (`node:sqlite` WAL) y **registro de auditoría (`AuditLogRepository`)**. | — |
 | `java-manager` | Detección automática de runtimes Java en el SO (Java 8, 11, 17, 21, 25), validación de compatibilidad con versiones de Minecraft, optimización de flags JVM (Aikar's Flags). | — |
 | `servers` | Dominio de instancias: creación de servidores, persistencia, editor visual de `server.properties`, diseñador de MOTD y Favicon, gestión de puertos y snapshots/backups en .zip. | `java-manager` |
-| `content-catalog` | Abstracción de repositorios (Modrinth API v2, CurseForge, PaperMC/Purpur, Fabric/Forge). Búsqueda, descarga, 1-click update de mods/plugins y resolución de dependencias. | `servers` |
-| `process-supervisor` | Control de procesos Java, streaming interactivo de consola stdin/stdout en tiempo real (xterm.js), autorestart, métricas (CPU/RAM/TPS), lista de jugadores conectados con skins (Minotar API) y **motor de diagnóstico automático de crashes**. | `servers`, `java-manager` |
+| `content-catalog` | Abstracción de repositorios (Modrinth API v2, CurseForge, PaperMC/Purpur). Búsqueda, descarga con verificación SHA-1/SHA-512, **1-click update (`UpdateCheckerService`)** y **resolución automática de dependencias Modrinth**. | `servers` |
+| `process-supervisor` | Control de procesos Java, streaming interactivo de consola y **métricas en vivo por WebSocket**, autorestart, jugadores con skins (Minotar API) y **diagnóstico + auto-reparación de crashes en 1 clic**. | `servers`, `java-manager` |
 | `delivery-api` | Servidor HTTP y WebSocket (Fastify) que expone endpoints RESTful y canales de WebSocket para el panel web y herramientas de CLI. Optimizado para ejecución en local y en VPS Cloud (ej. Oracle Cloud Infrastructure). | `auth-identity`, `servers`, `content-catalog`, `process-supervisor` |
-| `sftp-server` | Micro-servidor SFTP seguro embebido (`ssh2`) para edición remota de archivos de servidores en tiempo real desde IDEs de código (Antigravity IDE / VS Code) con aislamiento chroot por servidor y autenticación de usuarios Pism. | `auth-identity`, `servers` |
+| `sftp-server` | Micro-servidor SFTP seguro embebido (`ssh2`) para edición remota de archivos en tiempo real desde Antigravity IDE / VS Code con aislamiento chroot, protección anti-symlinks y **rate-limiting anti fuerza bruta**. | `auth-identity`, `servers` |
 | `web-dashboard` | Interfaz de usuario SPA moderna (React + Tailwind CSS + Lucide + Terminal xterm.js). Asistente de creación de servidor, catálogo interactivo con 1-click install/update, consola con filtros, Command Palette (`Ctrl+K`), diseñador de MOTD y panel de jugadores con skins. | `delivery-api` |
 | `desktop-app` | Aplicación de escritorio nativa (Electron) con System Tray, notificaciones del sistema operativo para crashes/estados, selector multi-nodo y botón "Abrir en Antigravity IDE". | `web-dashboard`, `delivery-api` |
 

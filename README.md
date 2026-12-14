@@ -6,16 +6,16 @@
 ### *The Next-Generation Minecraft Server Orchestrator & Mission Control*
 **Un producto oficial de NebulaX Studio**
 
-[![Version](https://img.shields.io/badge/version-0.1.3--alpha-blueviolet.svg?style=for-the-badge)](https://github.com/DarkNebulaX28/Singularity/releases/tag/v0.1.3-alpha)
-[![Release](https://img.shields.io/github/v/release/DarkNebulaX28/Singularity?include_prereleases&style=for-the-badge&color=8b5cf6&label=Release)](https://github.com/DarkNebulaX28/Singularity/releases/tag/v0.1.3-alpha)
-[![Tests Passing](https://img.shields.io/badge/tests-147%20passing-10b981.svg?style=for-the-badge)](https://github.com/DarkNebulaX28/Singularity)
+[![Version](https://img.shields.io/badge/version-0.2.0--alpha-blueviolet.svg?style=for-the-badge)](https://github.com/DarkNebulaX28/Singularity/releases/tag/v0.2.0-alpha)
+[![Release](https://img.shields.io/github/v/release/DarkNebulaX28/Singularity?include_prereleases&style=for-the-badge&color=8b5cf6&label=Release)](https://github.com/DarkNebulaX28/Singularity/releases/tag/v0.2.0-alpha)
+[![Tests Passing](https://img.shields.io/badge/tests-156%20passing-10b981.svg?style=for-the-badge)](https://github.com/DarkNebulaX28/Singularity)
 [![Brand](https://img.shields.io/badge/Brand%20Kit-Master%20v2.0-00f0ff.svg?style=for-the-badge)](docs/BRAND_GUIDELINES.md)
 [![TypeScript](https://img.shields.io/badge/TypeScript-5.x-3178c6.svg?style=for-the-badge&logo=typescript&logoColor=white)](https://www.typescriptlang.org/)
 [![Node.js](https://img.shields.io/badge/Node.js-24+-339933.svg?style=for-the-badge&logo=node.js&logoColor=white)](https://nodejs.org/)
 [![Fastify](https://img.shields.io/badge/Fastify-5.x-000000.svg?style=for-the-badge&logo=fastify&logoColor=white)](https://fastify.dev/)
-[![React](https://img.shields.io/badge/React-19-61dafb.svg?style=for-the-badge&logo=react&logoColor=black)](https://react.dev/)
+[![React](https://img.shields.io/badge/React-18-61dafb.svg?style=for-the-badge&logo=react&logoColor=black)](https://react.dev/)
 [![Electron](https://img.shields.io/badge/Electron-34+-47848F.svg?style=for-the-badge&logo=electron&logoColor=white)](https://www.electronjs.org/)
-[![SQLite](https://img.shields.io/badge/SQLite-better--sqlite3-003b57.svg?style=for-the-badge&logo=sqlite&logoColor=white)](https://www.sqlite.org/)
+[![SQLite](https://img.shields.io/badge/SQLite-node%3Asqlite-003b57.svg?style=for-the-badge&logo=sqlite&logoColor=white)](https://nodejs.org/api/sqlite.html)
 [![License](https://img.shields.io/badge/License-MIT-emerald.svg?style=for-the-badge)](LICENSE)
 [![Trailer](https://img.shields.io/badge/🎬%20Watch-Launch%20Trailer-06b6d4.svg?style=for-the-badge)](https://github.com/DarkNebulaX28/Singularity/releases/download/v0.1.0-alpha/singularity-launch.mp4)
 
@@ -39,7 +39,7 @@
 
 <br/>
 
-**[▶️ Reproducir Trailer Oficial en Alta Definición 1080p (MP4 - 5.8 MB)](https://github.com/DarkNebulaX28/Singularity/releases/download/v0.1.0-alpha/singularity-launch.mp4)** &nbsp;|&nbsp; **[📦 Descargar Singularity v0.1.1-alpha (.exe)](https://github.com/DarkNebulaX28/Singularity/releases/tag/v0.1.1-alpha)**
+**[▶️ Reproducir Trailer Oficial en Alta Definición 1080p (MP4 - 5.8 MB)](https://github.com/DarkNebulaX28/Singularity/releases/download/v0.1.0-alpha/singularity-launch.mp4)** &nbsp;|&nbsp; **[📦 Descargar Singularity Releases (.exe)](https://github.com/DarkNebulaX28/Singularity/releases)**
 
 <br/>
 
@@ -58,7 +58,7 @@ Administrar servidores de Minecraft ha estado fragmentado durante años:
 - **Launchers de Cliente (como Prism Launcher)**: Tienen el mejor catálogo del mundo (Modrinth, CurseForge) y resolución automática de dependencias, pero solo funcionan en el cliente de juego local, no en servidores dedicados 24/7.
 
 **Singularity condensa todo ese ecosistema en una única solución de alta ingeniería:**
-1. **Despliegue en 3 Clics**: Crea instancias de Vanilla, Paper, Purpur, Fabric, Forge o NeoForge con detección automática del runtime Java requerido.
+1. **Despliegue en 3 Clics**: Crea instancias de Vanilla, Paper, Purpur, Spigot, Fabric, Quilt (descarga automática de `server.jar`), así como Forge y NeoForge (subida de `.jar` vía SFTP), con detección automática del runtime Java requerido.
 2. **Catálogo Prism Integrado**: Busca e instala Modpacks (`.mrpack`), Mods, Plugins y Datapacks de **Modrinth**, **CurseForge** y **PaperMC** en 1 clic.
 3. **Diagnóstico Inteligente de Crashes**: Analiza automáticamente logs de errores identificando al instante la causa (Java incorrecto, mods incompatibles, mods client-side en servidor) y ofrece solución en 1 clic.
 4. **Desktop Nativo & System Tray**: Minimiza la app al área de notificación de Windows/Linux sin depender de pestañas de navegador.
@@ -71,11 +71,11 @@ Administrar servidores de Minecraft ha estado fragmentado durante años:
 | Módulo | Descripción |
 |---|---|
 | 🚀 **Orquestador Multi-Instancia** | Control total e independiente de múltiples servidores simultáneos (Vanilla, Paper, Purpur, Fabric, Forge, NeoForge). |
-| 📦 **Catálogo de Contenido Prism** | Integración nativa con **Modrinth v2**, **PaperMC** y **CurseForge** con resolución automática de dependencias y actualización en 1 clic. |
-| 🩺 **Motor de Diagnóstico de Crashes** | Reconocimiento heurístico en logs de `UnsupportedClassVersionError`, `OutOfMemory`, mods de cliente en servidor y mundos corruptos. |
+| 📦 **Catálogo de Contenido Prism** | Integración nativa con **Modrinth v2**, **PaperMC** y **CurseForge** con resolución automática de dependencias `required` y verificación/actualización en 1 clic (`UpdateCheckerService`). |
+| 🩺 **Motor de Diagnóstico y Auto-Fix** | Reconocimiento heurístico en logs (`UnsupportedClassVersionError`, `OutOfMemory`, mods de cliente en servidor, puertos ocupados) con **auto-reparación en 1 clic** (`/api/servers/:id/auto-fix`). |
 | 💻 **Antigravity IDE / VS Code Bridge** | Botón local "Abrir en Antigravity IDE" y **Micro-servidor SFTP embebido** (puerto `2022`) para edición remota de configs con guardado en vivo. |
 | 🖥️ **Aplicación de Escritorio Nativa** | Shell Electron con bandeja del sistema (System Tray), alertas nativas del SO para caídas de servidor y selector multi-nodo (Local/VPS). |
-| 💾 **Backups & Restauración Segura** | Creación de copias `.tar.gz` en 1 clic, historial con comentarios, guard anti-corrupción y streaming de descarga. |
+| 💾 **Backups en Caliente & Retención** | Copias `.tar.gz` en 1 clic con congelación segura en vivo (`save-off` / `save-all flush` / `save-on`), retención automática (`SINGULARITY_MAX_BACKUPS`), validación anti Tar-Slip y streaming de descarga. |
 | 📂 **Explorador de Archivos Web** | Navegación segura en jaula anti path-traversal, editor de texto integrado con `Ctrl+S`, creación, borrado y descargas. |
 | ⏱️ **Programador de Tareas (Cron)** | Automatización de auto-backups, reinicios con aviso previo en chat a jugadores y comandos programados (`save-all`). |
 | ☕ **Java Runtime Manager** | Auto-detección de runtimes Java (8, 11, 17, 21, 25), validación de compatibilidad con versiones de Minecraft y banderas optimizadas (*Aikar's Flags*). |
@@ -83,7 +83,7 @@ Administrar servidores de Minecraft ha estado fragmentado durante años:
 | 👥 **Gestor de Jugadores con Skins** | Visualización en tiempo real de jugadores conectados con avatares 2D/3D (Minotar API) y comandos rápidos (OP, Kick, Ban, Whitelist). |
 | 🖥️ **Terminal VT100 en Tiempo Real** | Emulador ANSI completo vía `@xterm/xterm` y WebSockets bidireccionales con buffer circular y filtros inteligentes. |
 | ⚡ **Command Palette (`Ctrl+K`)** | Búsqueda global instantánea para alternar entre servidores, buscar mods y lanzar comandos con atajos de teclado. |
-| 🛡️ **Supervisión Concurrente Blindada** | Terminación en árbol (`tree-kill` en Windows / Process Groups en Linux) y timeout de 15s tras `/stop` para evitar procesos huérfanos. |
+| 🛡️ **Supervisión, Auditoría & Rendimiento** | Terminación en árbol (`tree-kill`), métricas en vivo vía WebSocket, **Audit Log en SQLite**, rate-limiting en HTTP/SFTP y dashboard con code-splitting (`React.lazy` + `manualChunks`). |
 
 ---
 
@@ -152,13 +152,13 @@ flowchart TD
 |---|---|---|---|---|
 | **Runtime** | Motor de Ejecución | Node.js | `v24.15+ LTS` | Soporte nativo para ESM, TypeScript y bajo consumo de recursos. |
 | **Backend** | Framework HTTP / WS | Fastify | `v5.x` | Rendimiento líder en I/O asíncrono y streaming no bloqueante. |
-| **Persistencia** | Base de Datos | SQLite | `better-sqlite3` | Síncrono, embebido, ultrarrápido y libre de administración externa. |
-| **Seguridad** | Cifrado y Sesiones | Argon2 / JWT | `@fastify/jwt` | Autenticación robusta basada en roles (*Admin*, *Operator*, *Viewer*). |
+| **Persistencia** | Base de Datos | SQLite | `node:sqlite` (WAL) | Nativo en Node.js 24, síncrono, embebido y libre de compilación nativa externa. |
+| **Seguridad** | Cifrado y Sesiones | scrypt / JWT | HMAC-SHA256 | Hashing memory-hard y autenticación basada en roles (*Admin*, *Operator*, *Viewer*). |
 | **Remoto** | Servidor SFTP | ssh2 | `v1.x` | Protocolo estándar de la industria para edición remota en IDEs. |
-| **Frontend** | Interfaz Web | React 19 + Vite | `v19.x` | Renderizado ultra reactivo y bundling optimizado. |
+| **Frontend** | Interfaz Web | React 18 + Vite | `v18.x` | Renderizado ultra reactivo y bundling optimizado. |
 | **Desktop** | Shell de Escritorio | Electron | `v34+` | Acceso nativo a System Tray, notificaciones del SO y atajos de sistema. |
 | **Terminal** | Emulador Web ANSI | xterm.js | `v5.x` | Emulación VT100 fiel para consola de servidor y filtros de logs. |
-| **Testing** | Suite de Pruebas | Vitest | `v2.x` | Tests unitarios de dominio rápidos y aislamiento de I/O. |
+| **Testing** | Suite de Pruebas | Vitest | `v3.x` | Tests unitarios de dominio rápidos y aislamiento de I/O. |
 
 ---
 
@@ -172,8 +172,8 @@ flowchart TD
 ### 1. Clonar e Instalar Dependencias
 ```bash
 # Clonar el repositorio
-git clone https://github.com/nebulax-studio/singularity.git
-cd singularity
+git clone https://github.com/DarkNebulaX28/Singularity.git
+cd Singularity
 
 # Instalar dependencias del proyecto
 npm install
@@ -198,7 +198,7 @@ El panel estará disponible de inmediato en:
 ### 🔑 Credenciales Iniciales de Administrador
 Al arrancar por primera vez, Singularity inicializa una cuenta de administrador por defecto:
 * **Usuario:** `admin`
-* **Contraseña:** `admin`
+* **Contraseña:** `singularity`
 
 ---
 
@@ -207,11 +207,11 @@ Al arrancar por primera vez, Singularity inicializa una cuenta de administrador 
 Singularity incluye ejecutables de escritorio nativos para Windows 10 y 11 x64 generados con `electron-builder`:
 
 ### Descargas Oficiales
-* 💿 **[Instalador Completo NSIS (Setup)](https://github.com/DarkNebulaX28/Singularity/releases/download/v0.1.1-alpha/Singularity-Setup-0.1.1-alpha.exe)**: `Singularity-Setup-0.1.1-alpha.exe` *(~90 MB)*
+* 💿 **[Instalador Completo NSIS (Setup)](https://github.com/DarkNebulaX28/Singularity/releases/download/v0.2.0-alpha/Singularity-Setup-0.2.0-alpha.exe)**: `Singularity-Setup-0.2.0-alpha.exe`
   * Asistente paso a paso para seleccionar ruta de instalación.
   * Accesos directos en el Escritorio y Menú Inicio.
   * Desinstalador limpio registrado en el Panel de Control de Windows.
-* 🚀 **[Ejecutable Portable](https://github.com/DarkNebulaX28/Singularity/releases/download/v0.1.1-alpha/Singularity-Portable-0.1.1-alpha.exe)**: `Singularity-Portable-0.1.1-alpha.exe` *(~82 MB)*
+* 🚀 **[Ejecutable Portable](https://github.com/DarkNebulaX28/Singularity/releases/download/v0.2.0-alpha/Singularity-Portable-0.2.0-alpha.exe)**: `Singularity-Portable-0.2.0-alpha.exe`
   * Ejecución directa sin instalación ni privilegios de administrador.
   * Ideal para llevar en pendrive o ejecutar en entornos aislados.
 
@@ -318,7 +318,7 @@ docker compose up -d --build
 
 ## 🧪 Pruebas y Control de Calidad
 
-Singularity aplica **Test-Driven Development (TDD)** con aislamiento riguroso de I/O y mocks de red. Actualmente cuenta con **134 pruebas unitarias y de integración pasando al 100%** a través de 28 suites en Vitest:
+Singularity aplica **Test-Driven Development (TDD)** con aislamiento riguroso de I/O y mocks de red. Actualmente cuenta con **156 pruebas unitarias y de integración pasando al 100%** a través de 30 suites en Vitest:
 
 ```bash
 # Ejecutar todas las pruebas unitarias

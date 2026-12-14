@@ -1,8 +1,11 @@
 import path from 'node:path';
 import fs from 'node:fs/promises';
 import { existsSync, createReadStream } from 'node:fs';
-import { spawn } from 'node:child_process';
+import { spawn, execFile } from 'node:child_process';
+import { promisify } from 'node:util';
 import { randomUUID } from 'node:crypto';
+
+const execFileAsync = promisify(execFile);
 import type { BackupEntry, CreateBackupOptions } from '../models/backup-entry.js';
 import type { ServerLifecycleService } from '../../servers/services/server-lifecycle.js';
 import type { ProcessRunner } from '../../process-supervisor/services/process-runner.js';
@@ -94,26 +97,48 @@ export class BackupService {
     const filename = `${safeServerName}_${timestamp}.tar.gz`;
     const targetFile = path.join(backupsDir, filename);
 
+    // Flush and freeze world saves if server is currently online
+    const isOnline = this.processRunner?.getState(serverId)?.status === 'online';
+    if (isOnline && this.processRunner) {
+      try {
+        this.processRunner.sendCommand(serverId, 'save-off');
+        this.processRunner.sendCommand(serverId, 'save-all flush');
+        await new Promise((r) => setTimeout(r, 400));
+      } catch {
+        // Non-fatal if stdin is temporarily unavailable
+      }
+    }
+
     // Execute tar compression
     // Exclude backups folder itself to avoid recursive inclusion
-    await new Promise<void>((resolve, reject) => {
-      const proc = spawn('tar', ['-czf', targetFile, '--exclude=backups', '.'], {
-        cwd: instanceDir,
-        stdio: 'ignore'
-      });
+    try {
+      await new Promise<void>((resolve, reject) => {
+        const proc = spawn('tar', ['-czf', targetFile, '--exclude=backups', '.'], {
+          cwd: instanceDir,
+          stdio: 'ignore'
+        });
 
-      proc.on('close', (code) => {
-        if (code === 0) {
-          resolve();
-        } else {
-          reject(new Error(`Fallo al empaquetar backup con código ${code}`));
+        proc.on('close', (code) => {
+          if (code === 0) {
+            resolve();
+          } else {
+            reject(new Error(`Fallo al empaquetar backup con código ${code}`));
+          }
+        });
+
+        proc.on('error', (err) => {
+          reject(new Error(`Error al invocar tar: ${err.message}`));
+        });
+      });
+    } finally {
+      if (isOnline && this.processRunner) {
+        try {
+          this.processRunner.sendCommand(serverId, 'save-on');
+        } catch {
+          // Ignore if server stopped during backup
         }
-      });
-
-      proc.on('error', (err) => {
-        reject(new Error(`Error al invocar tar: ${err.message}`));
-      });
-    });
+      }
+    }
 
     const stat = await fs.stat(targetFile);
     const entry: BackupEntry = {
@@ -129,6 +154,17 @@ export class BackupService {
     const manifest = await this.readManifest(serverId);
     manifest[id] = entry;
     await this.writeManifest(serverId, manifest);
+
+    // Apply automatic retention policy if configured
+    const envMax = parseInt(process.env['SINGULARITY_MAX_BACKUPS'] || '0', 10);
+    const maxBackups = options.maxBackups ?? (Number.isFinite(envMax) ? envMax : 0);
+    if (maxBackups > 0) {
+      const all = await this.listBackups(serverId);
+      const excess = all.slice(maxBackups);
+      for (const old of excess) {
+        await this.deleteBackup(serverId, old.id);
+      }
+    }
 
     return entry;
   }
@@ -153,6 +189,20 @@ export class BackupService {
     const backupFile = path.join(this.getBackupsDir(serverId), backup.filename);
     if (!existsSync(backupFile)) {
       throw new Error(`Archivo físico de backup '${backup.filename}' no existe en disco.`);
+    }
+
+    // Inspect tar entries to block Tar-Slip (.. / absolute paths) and symlinks/hardlinks
+    const { stdout: listOut } = await execFileAsync('tar', ['-tvzf', backupFile]);
+    for (const line of listOut.split(/\r?\n/)) {
+      const trimmed = line.trim();
+      if (!trimmed) continue;
+      if (trimmed.startsWith('l') || trimmed.startsWith('h')) {
+        throw new Error('Backup bloqueado por seguridad: contiene enlaces simbólicos o duros no permitidos.');
+      }
+      const entryPath = trimmed.split(/\s+/).slice(5).join(' ');
+      if (entryPath.startsWith('/') || /^[a-zA-Z]:/.test(entryPath) || entryPath.split(/[\\/]/).includes('..')) {
+        throw new Error(`Backup bloqueado por seguridad (Tar-Slip detectado): ${entryPath}`);
+      }
     }
 
     // Extract archive over instanceDir
@@ -201,8 +251,15 @@ export class BackupService {
   }
 
   getBackupFilePath(serverId: string, backupId: string): string {
-    const backupsDir = this.getBackupsDir(serverId);
-    // Find matching filename or backupId
-    return path.join(backupsDir, backupId);
+    const backupsDir = path.resolve(this.getBackupsDir(serverId));
+    const safeName = path.basename(backupId).replace(/\0/g, '');
+    if (!safeName || safeName === '.' || safeName === '..') {
+      throw new Error(`Identificador de backup inválido: ${backupId}`);
+    }
+    const resolved = path.resolve(backupsDir, safeName);
+    if (!resolved.startsWith(backupsDir + path.sep)) {
+      throw new Error('Acceso denegado: ruta de backup fuera del directorio permitido.');
+    }
+    return resolved;
   }
 }

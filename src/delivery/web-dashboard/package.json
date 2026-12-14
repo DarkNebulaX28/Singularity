@@ -1,7 +1,7 @@
 {
   "name": "singularity-web-dashboard",
   "private": true,
-  "version": "0.1.3-alpha",
+  "version": "0.2.0-alpha",
   "type": "module",
   "scripts": {
     "dev": "vite",
@@ -14,7 +14,7 @@
     "@xterm/xterm": "^5.5.0",
     "clsx": "^2.1.1",
     "lucide-react": "^0.475.0",
-    "monaco-editor": "^0.57.0",
+    "monaco-editor": "^0.58.0",
     "react": "^18.3.1",
     "react-dom": "^18.3.1",
     "tailwind-merge": "^3.0.1",

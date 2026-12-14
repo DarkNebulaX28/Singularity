@@ -1,13 +1,20 @@
 import path from 'node:path';
 import fs from 'node:fs';
+import { pipeline } from 'node:stream/promises';
+import { Readable } from 'node:stream';
+import type { ReadableStream as WebReadableStream } from 'node:stream/web';
 import type { FastifyPluginAsync } from 'fastify';
+import { z } from 'zod';
 import type { ServerLifecycleService } from '../../../servers/services/server-lifecycle.js';
 import type { ProcessRunner } from '../../../process-supervisor/services/process-runner.js';
 import type { AuthService } from '../../../auth-identity/services/auth-service.js';
+import type { AuditLogRepository } from '../../../auth-identity/repositories/audit-log-repository.js';
 import { createAuthHook, requireRole } from '../middleware/auth-hook.js';
 import type { CreateServerInstanceOptions, ServerInstance } from '../../../servers/models/server-instance.js';
 import type { PropertyValue } from '../../../servers/models/server-properties.js';
 import { minecraftVersionsService } from '../../../servers/services/minecraft-versions.js';
+import { findAvailablePort } from '../../../servers/services/port-allocator.js';
+import { pruneClientOnlyMods } from '../../../content-catalog/services/client-mod-filter.js';
 import { BackupService } from '../../../backups/index.js';
 import { FileManagerService } from '../../../file-manager/index.js';
 import { IdeBridge } from '../../desktop/ide-bridge.js';
@@ -24,10 +31,11 @@ export interface ServerRoutesOptions {
   authService: AuthService;
   backupService?: BackupService;
   fileManagerService?: FileManagerService;
+  auditRepo?: AuditLogRepository;
 }
 
 export const serverRoutes: FastifyPluginAsync<ServerRoutesOptions> = async (fastify, opts) => {
-  const { serverLifecycle, processRunner, authService } = opts;
+  const { serverLifecycle, processRunner, authService, auditRepo } = opts;
   const backupService = opts.backupService ?? new BackupService(serverLifecycle, processRunner);
   const fileManagerService = opts.fileManagerService ?? new FileManagerService(serverLifecycle);
   const authenticate = createAuthHook(authService);
@@ -152,8 +160,9 @@ export const serverRoutes: FastifyPluginAsync<ServerRoutesOptions> = async (fast
       if (request.body.javaPath && request.user?.role !== 'ADMIN') {
         const candidate = request.body.javaPath.trim();
         if (candidate !== 'java' && candidate !== 'java.exe') {
-          const inspected = fs.existsSync(candidate) ? await inspectJavaBinary(candidate) : null;
-          if (!inspected) {
+          const detected = await detectSystemRuntimes().catch(() => []);
+          const isKnownRuntime = detected.some((rt) => path.resolve(rt.path) === path.resolve(candidate));
+          if (!isKnownRuntime) {
             return reply.status(400).send({ error: 'Ruta de binario Java no válida o no autorizada' });
           }
         }
@@ -171,6 +180,15 @@ export const serverRoutes: FastifyPluginAsync<ServerRoutesOptions> = async (fast
         }
       }
       const created = await serverLifecycle.createInstance(request.body);
+      auditRepo?.record({
+        actorId: request.user?.userId || 'system',
+        actorUsername: request.user?.username || 'system',
+        action: 'SERVER_CREATE',
+        targetType: 'server',
+        targetId: created.id,
+        details: `${created.name} (${created.loader} ${created.gameVersion})`,
+        ip: request.ip
+      });
       return reply.status(201).send(created);
     } catch (err: unknown) {
       const message = err instanceof Error ? err.message : 'Error al crear instancia';
@@ -217,6 +235,15 @@ export const serverRoutes: FastifyPluginAsync<ServerRoutesOptions> = async (fast
     }
 
     await serverLifecycle.deleteInstance(instance.id);
+    auditRepo?.record({
+      actorId: request.user?.userId || 'system',
+      actorUsername: request.user?.username || 'system',
+      action: 'SERVER_DELETE',
+      targetType: 'server',
+      targetId: instance.id,
+      details: instance.name,
+      ip: request.ip
+    });
     return reply.status(200).send({ message: `Servidor '${instance.name}' eliminado correctamente` });
   });
 
@@ -234,14 +261,16 @@ export const serverRoutes: FastifyPluginAsync<ServerRoutesOptions> = async (fast
       const jarPath = path.join(instanceDir, 'server.jar');
 
       // Auto-download server.jar if missing and loader supports direct resolution
-      if (!fs.existsSync(jarPath)) {
+      const hasJarInitially = await fs.promises.access(jarPath).then(() => true).catch(() => false);
+      if (!hasJarInitially) {
         const jarUrl = await minecraftVersionsService.resolveServerJarUrl(instance.gameVersion, instance.loader);
         if (jarUrl) {
           try {
-            const res = await fetch(jarUrl);
-            if (res.ok) {
-              const buffer = Buffer.from(await res.arrayBuffer());
-              await fs.promises.writeFile(jarPath, buffer);
+            const res = await fetch(jarUrl, { signal: AbortSignal.timeout(120_000) });
+            if (res.ok && res.body) {
+              const tempJar = `${jarPath}.tmp-${Date.now()}`;
+              await pipeline(Readable.fromWeb(res.body as WebReadableStream), fs.createWriteStream(tempJar));
+              await fs.promises.rename(tempJar, jarPath);
             }
           } catch {
             // ignore download error and fall through to check
@@ -249,7 +278,8 @@ export const serverRoutes: FastifyPluginAsync<ServerRoutesOptions> = async (fast
         }
       }
 
-      if (!fs.existsSync(jarPath)) {
+      const hasJarAfter = await fs.promises.access(jarPath).then(() => true).catch(() => false);
+      if (!hasJarAfter) {
         const errorMsg = `No se encontró el archivo server.jar para el servidor '${instance.name}'. Descárgalo desde el panel de control o sube tu jar mediante SFTP (:2022).`;
         return reply.status(400).send({
           error: errorMsg,
@@ -293,19 +323,21 @@ export const serverRoutes: FastifyPluginAsync<ServerRoutesOptions> = async (fast
 
       const instanceDir = serverLifecycle.getInstanceDir(instance.id);
       const jarPath = path.join(instanceDir, 'server.jar');
-      const res = await fetch(jarUrl);
-      if (!res.ok) {
+      const res = await fetch(jarUrl, { signal: AbortSignal.timeout(120_000) });
+      if (!res.ok || !res.body) {
         return reply.status(502).send({
           error: `Fallo al descargar server.jar desde el repositorio remoto (HTTP ${res.status})`
         });
       }
 
-      const buffer = Buffer.from(await res.arrayBuffer());
-      await fs.promises.writeFile(jarPath, buffer);
+      const tempJar = `${jarPath}.tmp-${Date.now()}`;
+      await pipeline(Readable.fromWeb(res.body as WebReadableStream), fs.createWriteStream(tempJar));
+      await fs.promises.rename(tempJar, jarPath);
+      const jarStat = await fs.promises.stat(jarPath);
 
       return reply.status(200).send({
         success: true,
-        message: `server.jar descargado correctamente para ${instance.loader} ${instance.gameVersion} (${(buffer.length / (1024 * 1024)).toFixed(1)} MB)`
+        message: `server.jar descargado correctamente para ${instance.loader} ${instance.gameVersion} (${(jarStat.size / (1024 * 1024)).toFixed(1)} MB)`
       });
     } catch (err: unknown) {
       const message = err instanceof Error ? err.message : 'Error al descargar jar';
@@ -320,11 +352,24 @@ export const serverRoutes: FastifyPluginAsync<ServerRoutesOptions> = async (fast
     return reply.status(200).send(ides);
   });
 
-  // Open server instance directory in host IDE (ADMIN, OPERATOR)
+  // Open server instance directory in host IDE (ADMIN, OPERATOR — loopback only)
   fastify.post<{
     Params: { id: string };
     Body?: { ide?: 'antigravity' | 'vscode' | 'cursor' | 'explorer'; filePath?: string };
   }>('/:id/open-ide', { preHandler: [requireRole(['ADMIN', 'OPERATOR'])] }, async (request, reply) => {
+    const remoteIp = request.ip || '';
+    const isLoopback =
+      remoteIp === '127.0.0.1' ||
+      remoteIp === '::1' ||
+      remoteIp === '::ffff:127.0.0.1';
+    if (!isLoopback) {
+      return reply.status(403).send({
+        success: false,
+        ideUsed: 'none',
+        error: 'La apertura directa de IDE local solo está permitida desde el equipo anfitrión (localhost).'
+      });
+    }
+
     const instance = await serverLifecycle.getInstance(request.params.id);
     if (!instance) {
       return reply.status(404).send({ error: 'Servidor no encontrado' });
@@ -380,7 +425,8 @@ export const serverRoutes: FastifyPluginAsync<ServerRoutesOptions> = async (fast
       const instanceDir = serverLifecycle.getInstanceDir(instance.id);
       const jarPath = path.join(instanceDir, 'server.jar');
 
-      if (!fs.existsSync(jarPath)) {
+      const hasJar = await fs.promises.access(jarPath).then(() => true).catch(() => false);
+      if (!hasJar) {
         const errorMsg = `No se encontró el archivo server.jar para el servidor '${instance.name}'.`;
         return reply.status(400).send({
           error: errorMsg,
@@ -531,6 +577,15 @@ export const serverRoutes: FastifyPluginAsync<ServerRoutesOptions> = async (fast
   }>('/:id/backups/:backupId/restore', { preHandler: [requireRole(['ADMIN'])] }, async (request, reply) => {
     try {
       await backupService.restoreBackup(request.params.id, request.params.backupId);
+      auditRepo?.record({
+        actorId: request.user?.userId || 'system',
+        actorUsername: request.user?.username || 'system',
+        action: 'BACKUP_RESTORE',
+        targetType: 'backup',
+        targetId: request.params.backupId,
+        details: request.params.id,
+        ip: request.ip
+      });
       return reply.status(200).send({ message: 'Backup restaurado exitosamente' });
     } catch (err: unknown) {
       const message = err instanceof Error ? err.message : 'Error al restaurar backup';
@@ -563,7 +618,8 @@ export const serverRoutes: FastifyPluginAsync<ServerRoutesOptions> = async (fast
       }
 
       const fullPath = backupService.getBackupFilePath(request.params.id, backup.filename);
-      reply.header('Content-Disposition', `attachment; filename="${backup.filename}"`);
+      const safeDownloadName = path.basename(backup.filename).replace(/["\r\n;\\]/g, '_');
+      reply.header('Content-Disposition', `attachment; filename="${safeDownloadName}"`);
       reply.header('Content-Type', 'application/gzip');
       const stream = fs.createReadStream(fullPath);
       return reply.send(stream);
@@ -688,7 +744,7 @@ export const serverRoutes: FastifyPluginAsync<ServerRoutesOptions> = async (fast
     }
     try {
       const fullPath = fileManagerService.resolveSafePath(request.params.id, request.query.path);
-      const filename = path.basename(fullPath);
+      const filename = path.basename(fullPath).replace(/["\r\n;\\]/g, '_');
       reply.header('Content-Disposition', `attachment; filename="${filename}"`);
       reply.header('Content-Type', 'application/octet-stream');
       const stream = fs.createReadStream(fullPath);
@@ -814,6 +870,114 @@ export const serverRoutes: FastifyPluginAsync<ServerRoutesOptions> = async (fast
     } catch (err: unknown) {
       const message = err instanceof Error ? err.message : 'Error al exportar workspace';
       return reply.status(400).send({ error: message });
+    }
+  });
+
+  // 1-Click Auto-Fix for detected server crashes (ADMIN, OPERATOR)
+  const autoFixSchema = z.object({
+    code: z.enum([
+      'JAVA_VERSION_MISMATCH',
+      'OUT_OF_MEMORY',
+      'CLIENT_SIDE_MOD_ON_SERVER',
+      'PORT_ALREADY_IN_USE'
+    ]),
+    targetMod: z.string().trim().max(128).optional()
+  });
+
+  fastify.post<{
+    Params: { id: string };
+    Body: { code: string; targetMod?: string };
+  }>('/:id/auto-fix', { preHandler: [requireRole(['ADMIN', 'OPERATOR'])] }, async (request, reply) => {
+    const parsed = autoFixSchema.safeParse(request.body || {});
+    if (!parsed.success) {
+      return reply.status(400).send({ error: 'Código de diagnóstico inválido para auto-reparación' });
+    }
+
+    const instance = await serverLifecycle.getInstance(request.params.id);
+    if (!instance) {
+      return reply.status(404).send({ error: 'Servidor no encontrado' });
+    }
+
+    const { code, targetMod } = parsed.data;
+
+    try {
+      if (code === 'JAVA_VERSION_MISMATCH') {
+        const runtimes = await detectSystemRuntimes();
+        const best = selectBestRuntime(runtimes, instance.gameVersion);
+        if (!best) {
+          return reply.status(400).send({
+            error: 'No se encontró un runtime Java compatible instalado en el sistema. Descárgalo desde Java Manager.'
+          });
+        }
+        const updated = await serverLifecycle.updateInstance(instance.id, { javaPath: best.path });
+        return reply.status(200).send({
+          success: true,
+          action: code,
+          message: `Runtime Java actualizado a Java ${best.majorVersion} (${best.vendor}).`,
+          instance: updated
+        });
+      }
+
+      if (code === 'OUT_OF_MEMORY') {
+        const nextMemory = Math.min(16384, (instance.memoryMb || 2048) + 1024);
+        const updatedArgs = (instance.jvmArgs || []).map((arg) =>
+          arg.startsWith('-Xmx') ? `-Xmx${nextMemory}M` : arg
+        );
+        const updated = await serverLifecycle.updateInstance(instance.id, {
+          memoryMb: nextMemory,
+          jvmArgs: updatedArgs
+        });
+        return reply.status(200).send({
+          success: true,
+          action: code,
+          message: `Memoria RAM aumentada a ${nextMemory} MB.`,
+          instance: updated
+        });
+      }
+
+      if (code === 'CLIENT_SIDE_MOD_ON_SERVER') {
+        const modsDir = path.join(serverLifecycle.getInstanceDir(instance.id), 'mods');
+        const disabledDir = path.join(serverLifecycle.getInstanceDir(instance.id), 'mods_disabled');
+        const pruned = await pruneClientOnlyMods(modsDir);
+
+        if (targetMod && fs.existsSync(modsDir)) {
+          const cleanTarget = targetMod.toLowerCase();
+          const entries = await fs.promises.readdir(modsDir, { withFileTypes: true });
+          for (const entry of entries) {
+            if (entry.isFile() && entry.name.toLowerCase().includes(cleanTarget) && !pruned.includes(entry.name)) {
+              await fs.promises.mkdir(disabledDir, { recursive: true });
+              await fs.promises.rename(path.join(modsDir, entry.name), path.join(disabledDir, entry.name));
+              pruned.push(entry.name);
+            }
+          }
+        }
+
+        return reply.status(200).send({
+          success: true,
+          action: code,
+          prunedMods: pruned,
+          message:
+            pruned.length > 0
+              ? `Se desactivaron ${pruned.length} mod(s) exclusivos de cliente: ${pruned.join(', ')}.`
+              : 'No se encontraron mods de cliente conocidos en /mods.'
+        });
+      }
+
+      // PORT_ALREADY_IN_USE
+      const nextPort = await findAvailablePort((instance.port || 25565) + 1);
+      const props = await serverLifecycle.getProperties(instance.id);
+      props.properties['server-port'] = nextPort;
+      await serverLifecycle.saveProperties(instance.id, props);
+      const updated = await serverLifecycle.getInstance(instance.id);
+      return reply.status(200).send({
+        success: true,
+        action: code,
+        message: `Puerto reasignado automáticamente a ${nextPort}.`,
+        instance: updated
+      });
+    } catch (err: unknown) {
+      const message = err instanceof Error ? err.message : 'Error al aplicar auto-reparación';
+      return reply.status(500).send({ error: message });
     }
   });
 };

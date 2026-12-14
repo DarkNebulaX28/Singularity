@@ -156,6 +156,7 @@ function createMainWindow(startHidden: boolean = false): BrowserWindow {
       preload: preloadPath,
       contextIsolation: true,
       nodeIntegration: false,
+      sandbox: true,
       webSecurity: true,
       allowRunningInsecureContent: false
     }
@@ -175,7 +176,8 @@ function createMainWindow(startHidden: boolean = false): BrowserWindow {
   win.webContents.on('will-navigate', (event, navigationUrl) => {
     try {
       const parsed = new URL(navigationUrl);
-      const activeUrl = new URL(activeProfile.url);
+      const currentProfile = connectionManager.getActiveProfile();
+      const activeUrl = new URL(currentProfile.url);
       const isAllowedOrigin =
         parsed.origin === activeUrl.origin ||
         parsed.hostname === 'localhost' ||
@@ -280,9 +282,17 @@ function registerIpcHandlers(): void {
       }
       const pref = (ide || 'antigravity') as 'antigravity' | 'vscode' | 'cursor' | 'explorer';
       const active = connectionManager.getActiveProfile();
+      let fallbackSftpHost = '127.0.0.1';
+      if (active?.url) {
+        try {
+          fallbackSftpHost = new URL(active.url).hostname;
+        } catch {
+          fallbackSftpHost = '127.0.0.1';
+        }
+      }
       return ideBridge.openInIde(serverId, pref, {
         isRemote: active?.type === 'remote',
-        sftpHost: active?.sftpHost || '157.137.223.54',
+        sftpHost: active?.sftpHost || fallbackSftpHost,
         sftpPort: active?.sftpPort || SFTP_PORT,
         username: 'admin',
         serverName: serverId,

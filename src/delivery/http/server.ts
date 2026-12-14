@@ -1,8 +1,10 @@
+import 'dotenv/config';
 import path from 'node:path';
 import fs from 'node:fs';
 import { randomBytes } from 'node:crypto';
 import { fileURLToPath } from 'node:url';
 import Fastify, { type FastifyInstance } from 'fastify';
+import { DomainError } from '../../shared/errors/domain-errors.js';
 
 const __filename = fileURLToPath(import.meta.url);
 const __dirname = path.dirname(__filename);
@@ -12,6 +14,7 @@ import fastifyStatic from '@fastify/static';
 import fastifyMultipart from '@fastify/multipart';
 import { DbClient } from '../../auth-identity/database/db-client.js';
 import { SqliteUserRepository } from '../../auth-identity/repositories/sqlite-user-repository.js';
+import { AuditLogRepository } from '../../auth-identity/repositories/audit-log-repository.js';
 import { AuthService } from '../../auth-identity/services/auth-service.js';
 import { ServerLifecycleService } from '../../servers/services/server-lifecycle.js';
 import { ProcessRunner } from '../../process-supervisor/services/process-runner.js';
@@ -63,9 +66,48 @@ export async function buildServer(options: ServerOptions = {}): Promise<FastifyI
     }
   });
 
+  const allowedCorsOrigins = (process.env['SINGULARITY_CORS_ORIGIN'] || '')
+    .split(',')
+    .map((o) => o.trim())
+    .filter(Boolean);
+
   await fastify.register(cors, {
-    origin: true,
+    origin: (origin, cb) => {
+      if (!origin) {
+        cb(null, true);
+        return;
+      }
+      try {
+        const parsed = new URL(origin);
+        const isLocal = parsed.hostname === 'localhost' || parsed.hostname === '127.0.0.1';
+        if (isLocal || allowedCorsOrigins.includes(origin)) {
+          cb(null, true);
+          return;
+        }
+      } catch {
+        // Invalid origin
+      }
+      cb(new Error('Origen no permitido por política CORS'), false);
+    },
     credentials: true
+  });
+
+  fastify.addHook('onSend', async (_request, reply) => {
+    reply.header('X-Content-Type-Options', 'nosniff');
+    reply.header('X-Frame-Options', 'SAMEORIGIN');
+    reply.header('Referrer-Policy', 'no-referrer');
+  });
+
+  fastify.setErrorHandler((err, _request, reply) => {
+    if (err instanceof DomainError) {
+      return reply.status(err.statusCode).send({ error: err.message, code: err.code });
+    }
+    const statusCode = (err as { statusCode?: number }).statusCode;
+    if (statusCode && statusCode >= 400 && statusCode < 500) {
+      return reply.status(statusCode).send({ error: err instanceof Error ? err.message : 'Solicitud inválida' });
+    }
+    const message = err instanceof Error ? err.message : 'Error interno del servidor';
+    return reply.status(500).send({ error: message });
   });
 
   await fastify.register(fastifyMultipart, {
@@ -81,13 +123,26 @@ export async function buildServer(options: ServerOptions = {}): Promise<FastifyI
   const db = DbClient.getDatabase(options.dbPath);
   const userRepo = new SqliteUserRepository(db);
   userRepo.initSchema();
+  const auditRepo = new AuditLogRepository(db);
+  auditRepo.initSchema();
 
-  const jwtSecret =
-    options.jwtSecret ||
-    process.env['SINGULARITY_JWT_SECRET'] ||
-    (process.env['NODE_ENV'] === 'test'
-      ? 'singularity-secret-key-change-me'
-      : randomBytes(32).toString('hex'));
+  let jwtSecret = options.jwtSecret || process.env['SINGULARITY_JWT_SECRET'];
+  if (!jwtSecret) {
+    if (process.env['NODE_ENV'] === 'test' || options.dbPath === ':memory:') {
+      jwtSecret = randomBytes(32).toString('hex');
+    } else {
+      const secretDir = path.dirname(db.filePath);
+      const secretFile = path.join(secretDir, '.jwt_secret');
+      if (fs.existsSync(secretFile)) {
+        jwtSecret = fs.readFileSync(secretFile, 'utf8').trim();
+      }
+      if (!jwtSecret) {
+        jwtSecret = randomBytes(32).toString('hex');
+        fs.mkdirSync(secretDir, { recursive: true });
+        fs.writeFileSync(secretFile, jwtSecret, { mode: 0o600 });
+      }
+    }
+  }
   const authService = new AuthService(userRepo, jwtSecret);
 
   if (!options.skipDefaultAdmin) {
@@ -110,7 +165,7 @@ export async function buildServer(options: ServerOptions = {}): Promise<FastifyI
   const contentInstaller = new ContentInstallerService(serversDir, curseforgeProvider);
 
   // Register REST API Routes
-  await fastify.register(authRoutes, { prefix: '/api/auth', authService });
+  await fastify.register(authRoutes, { prefix: '/api/auth', authService, auditRepo });
   const backupService = new BackupService(serverLifecycle, processRunner);
   const fileManagerService = new FileManagerService(serverLifecycle);
 
@@ -140,6 +195,7 @@ export async function buildServer(options: ServerOptions = {}): Promise<FastifyI
   taskScheduler.start();
   fastify.addHook('onClose', async () => {
     taskScheduler.stop();
+    db.close();
   });
   await fastify.register(serverRoutes, {
     prefix: '/api/servers',
@@ -147,10 +203,11 @@ export async function buildServer(options: ServerOptions = {}): Promise<FastifyI
     processRunner,
     authService,
     backupService,
-    fileManagerService
+    fileManagerService,
+    auditRepo
   });
   const dataJavaDir = options.dataJavaDir || process.env['SINGULARITY_DATA_JAVA_DIR'] || path.join(process.cwd(), 'data', 'java');
-  await fastify.register(catalogRoutes, { prefix: '/api/catalog', providers, installer: contentInstaller, authService });
+  await fastify.register(catalogRoutes, { prefix: '/api/catalog', providers, installer: contentInstaller, authService, serverLifecycle });
   await fastify.register(javaRoutes, { prefix: '/api/java', authService, dataJavaDir });
   await fastify.register(schedulerRoutes, { prefix: '/api/tasks', taskScheduler, authService });
 
@@ -158,11 +215,22 @@ export async function buildServer(options: ServerOptions = {}): Promise<FastifyI
   await fastify.register(consoleSocketPlugin, { processRunner, authService });
 
   // Public Healthcheck endpoint for Docker, Coolify, and CasaOS
+  let appVersion = '0.1.3-alpha';
+  try {
+    const pkgPath = path.resolve(process.cwd(), 'package.json');
+    if (fs.existsSync(pkgPath)) {
+      const pkg = JSON.parse(fs.readFileSync(pkgPath, 'utf8')) as { version?: string };
+      if (pkg.version) appVersion = pkg.version;
+    }
+  } catch {
+    // Fallback to package version constant
+  }
+
   fastify.get('/api/health', async () => {
     return {
       status: 'ok',
       service: 'singularity',
-      version: '0.1.0-alpha',
+      version: appVersion,
       uptime: Math.floor(process.uptime()),
       timestamp: new Date().toISOString()
     };

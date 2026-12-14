@@ -26,7 +26,7 @@ Diseñar el módulo `content-catalog` siguiendo el patrón **Strategy / Provider
 2. Implementar adaptadores específicos (`ModrinthProvider`, `CurseForgeProvider`, `PaperMcProvider`):
    - **Modrinth y PaperMC:** Habilitados por defecto con configuración cero (APIs abiertas y públicas).
    - **CurseForge:** Habilitado de forma opcional mediante la variable de entorno `CURSEFORGE_API_KEY`. Si la clave no está configurada en `.env`, el proveedor reporta su estado inactivo de forma limpia en el catálogo sin interrumpir el funcionamiento del sistema.
-3. Crear un `ContentInstallerService` que orquesta la colocación del archivo descargado en la carpeta correcta de la instancia (`mods/`, `plugins/`, `datapacks/` o extracción raíz para modpacks) y la actualización de un manifiesto local de la instancia `pism-manifest.json`.
+3. Crear un `ContentInstallerService` que orquesta la colocación del archivo descargado en la carpeta correcta de la instancia (`mods/`, `plugins/`, `datapacks/` o extracción raíz para modpacks) y la actualización de un manifiesto local de la instancia `singularity-manifest.json`.
 
 ## Alternativas Consideradas
 - **Llamadas directas desde el frontend**: La UI haría fetch directamente a Modrinth o CurseForge. Rechazado por problemas de CORS, falta de caché local, imposibilidad de instalar archivos directamente en el disco del servidor sin pasar por el backend, y exposición de API keys de CurseForge en el cliente.

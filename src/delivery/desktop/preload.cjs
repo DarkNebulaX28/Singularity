@@ -28,8 +28,4 @@ const desktopApi = {
   testConnection: (url) => ipcRenderer.invoke('singularity:test-connection', { url })
 };
 
-try {
-  contextBridge.exposeInMainWorld('singularityDesktop', desktopApi);
-} catch {
-  window.singularityDesktop = desktopApi;
-}
+contextBridge.exposeInMainWorld('singularityDesktop', desktopApi);

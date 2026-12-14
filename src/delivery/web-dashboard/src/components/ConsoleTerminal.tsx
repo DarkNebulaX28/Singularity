@@ -34,6 +34,12 @@ interface ConsoleTerminalProps {
   onCrashDetected?: (diagnostic: CrashDiagnosticData) => void;
   onStatusChange?: (status: string) => void;
   onPlayerEvent?: (event: unknown) => void;
+  onMetricsUpdate?: (data: {
+    cpuPercent: number;
+    memoryBytes: number;
+    uptimeSeconds: number;
+    players?: Array<{ username: string; joinedAt: string }>;
+  }) => void;
 }
 
 export const ConsoleTerminal: React.FC<ConsoleTerminalProps> = ({
@@ -41,7 +47,8 @@ export const ConsoleTerminal: React.FC<ConsoleTerminalProps> = ({
   isOnline,
   onCrashDetected,
   onStatusChange,
-  onPlayerEvent
+  onPlayerEvent,
+  onMetricsUpdate
 }) => {
   const terminalRef = useRef<HTMLDivElement>(null);
   const termInstance = useRef<Terminal | null>(null);
@@ -57,12 +64,14 @@ export const ConsoleTerminal: React.FC<ConsoleTerminalProps> = ({
   const callbacksRef = useRef({
     onCrashDetected,
     onStatusChange,
-    onPlayerEvent
+    onPlayerEvent,
+    onMetricsUpdate
   });
   callbacksRef.current = {
     onCrashDetected,
     onStatusChange,
-    onPlayerEvent
+    onPlayerEvent,
+    onMetricsUpdate
   };
 
   const [commandInput, setCommandInput] = useState('');
@@ -188,6 +197,8 @@ export const ConsoleTerminal: React.FC<ConsoleTerminalProps> = ({
             callbacksRef.current.onCrashDetected?.(msg.diagnostic as CrashDiagnosticData);
           } else if (msg.type === 'player-event' && msg.data) {
             callbacksRef.current.onPlayerEvent?.(msg.data);
+          } else if (msg.type === 'metrics' && msg.data) {
+            callbacksRef.current.onMetricsUpdate?.(msg.data);
           }
         } catch {
           term.writeln(event.data);

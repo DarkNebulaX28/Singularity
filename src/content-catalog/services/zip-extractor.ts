@@ -1,34 +1,69 @@
-import { execFile } from 'node:child_process';
-import { promisify } from 'node:util';
+import path from 'node:path';
 import fs from 'node:fs/promises';
+import { existsSync, realpathSync } from 'node:fs';
+import AdmZip from 'adm-zip';
 
-const execFileAsync = promisify(execFile);
+const MAX_ZIP_ENTRIES = 10_000;
+const MAX_UNCOMPRESSED_BYTES = 1024 * 1024 * 1024; // 1 GB
 
 /**
- * Extracts a ZIP archive safely into a destination directory using native system tools.
+ * Extracts a ZIP archive safely into a destination directory with strict Zip-Slip,
+ * symlink, and Zip-Bomb protections without invoking external shell tools.
  */
 export async function extractZip(archivePath: string, targetDir: string): Promise<void> {
-  await fs.mkdir(targetDir, { recursive: true });
+  const resolvedTarget = path.resolve(targetDir);
+  await fs.mkdir(resolvedTarget, { recursive: true });
+  const realTarget = realpathSync(resolvedTarget);
 
-  if (process.platform === 'win32') {
-    try {
-      // Modern Windows (10/11) includes bsdtar which handles .zip natively
-      await execFileAsync('tar', ['-xf', archivePath, '-C', targetDir]);
-    } catch {
-      // Fallback to PowerShell Expand-Archive
-      await execFileAsync('powershell.exe', [
-        '-NoProfile',
-        '-NonInteractive',
-        '-Command',
-        `Expand-Archive -LiteralPath '${archivePath}' -DestinationPath '${targetDir}' -Force`
-      ]);
+  const zip = new AdmZip(archivePath);
+  const entries = zip.getEntries();
+
+  if (entries.length > MAX_ZIP_ENTRIES) {
+    throw new Error(`Archivo ZIP bloqueado: excede el límite de ${MAX_ZIP_ENTRIES} entradas.`);
+  }
+
+  let totalUncompressedBytes = 0;
+
+  for (const entry of entries) {
+    const entryName = entry.entryName.replace(/\\/g, '/');
+    if (!entryName || entryName.includes('\0')) continue;
+
+    const unixMode = (entry.header.attr >>> 16) & 0o170000;
+    if (unixMode === 0o120000) {
+      throw new Error(`Archivo ZIP bloqueado por seguridad (symlink no permitido): ${entryName}`);
     }
-  } else {
-    // Linux / macOS: Try unzip first (standard for .zip), fallback to tar
-    try {
-      await execFileAsync('unzip', ['-o', archivePath, '-d', targetDir]);
-    } catch {
-      await execFileAsync('tar', ['-xf', archivePath, '-C', targetDir]);
+
+    const candidatePath = path.resolve(realTarget, entryName);
+    const isExact = candidatePath === realTarget;
+    const isInside = candidatePath.startsWith(realTarget + path.sep);
+    if (!isExact && !isInside) {
+      throw new Error(`Archivo ZIP bloqueado por seguridad (Zip-Slip detectado): ${entryName}`);
+    }
+
+    // Verify existing ancestor is inside realTarget
+    let probe = path.dirname(candidatePath);
+    while (!existsSync(probe)) {
+      const parent = path.dirname(probe);
+      if (parent === probe) break;
+      probe = parent;
+    }
+    if (existsSync(probe)) {
+      const realProbe = realpathSync(probe);
+      if (realProbe !== realTarget && !realProbe.startsWith(realTarget + path.sep)) {
+        throw new Error(`Archivo ZIP bloqueado por seguridad (escape de symlink): ${entryName}`);
+      }
+    }
+
+    if (entry.isDirectory) {
+      await fs.mkdir(candidatePath, { recursive: true });
+    } else {
+      totalUncompressedBytes += entry.header.size || 0;
+      if (totalUncompressedBytes > MAX_UNCOMPRESSED_BYTES) {
+        throw new Error('Archivo ZIP bloqueado: tamaño descomprimido excede el límite permitido (1 GB).');
+      }
+      await fs.mkdir(path.dirname(candidatePath), { recursive: true });
+      const data = entry.getData();
+      await fs.writeFile(candidatePath, data);
     }
   }
 }

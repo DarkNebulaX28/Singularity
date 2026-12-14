@@ -1,4 +1,4 @@
-import { randomUUID } from 'node:crypto';
+import { randomBytes, randomUUID } from 'node:crypto';
 import type { IUserRepository } from '../repositories/user-repository.interface.js';
 import type {
   AuthTokenPayload,
@@ -54,7 +54,7 @@ export class WeakPasswordError extends Error {
 export class AuthService {
   constructor(
     private readonly userRepo: IUserRepository,
-    private readonly jwtSecret: string = process.env['SINGULARITY_JWT_SECRET'] || 'singularity-default-dev-secret-change-in-prod'
+    private readonly jwtSecret: string = process.env['SINGULARITY_JWT_SECRET'] || randomBytes(32).toString('hex')
   ) {}
 
   /**
