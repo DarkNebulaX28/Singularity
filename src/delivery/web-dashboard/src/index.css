@@ -432,6 +432,16 @@
       inset 0 1px 0 0 rgba(255, 255, 255, 0.11);
   }
 
+  .eh-workspace-sheet {
+    background: rgba(8, 12, 20, 0.92);
+    backdrop-filter: blur(20px);
+    -webkit-backdrop-filter: blur(20px);
+    border: 1px solid rgba(255, 255, 255, 0.075);
+    box-shadow:
+      0 28px 80px -24px rgba(0, 0, 0, 0.9),
+      inset 0 1px 0 0 rgba(255, 255, 255, 0.085);
+  }
+
   .eh-surface {
     background: rgba(12, 17, 28, 0.72);
     border: 1px solid rgba(255, 255, 255, 0.07);
