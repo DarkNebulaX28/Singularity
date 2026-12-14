@@ -534,9 +534,20 @@ export const ServerDetailPage: React.FC<ServerDetailPageProps> = ({
         <CrashAlertBanner
           diagnostic={activeCrash}
           onDismiss={() => setActiveCrash(null)}
-          onAction={(code) => {
-            if (code === 'OUT_OF_MEMORY') {
-              setActiveTab('properties');
+          onAction={async (code) => {
+            try {
+              const res = await api.post<{ success: boolean; message: string }>(
+                `/servers/${server.id}/auto-fix`,
+                { code }
+              );
+              toast(res.message || 'Corrección aplicada automáticamente', 'success');
+              setActiveCrash(null);
+              await fetchServerDetails();
+            } catch (err: unknown) {
+              toast(err instanceof Error ? err.message : 'No se pudo aplicar la auto-reparación', 'error');
+              if (code === 'OUT_OF_MEMORY') {
+                setActiveTab('properties');
+              }
             }
           }}
         />

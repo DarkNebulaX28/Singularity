@@ -4,6 +4,7 @@ import { pipeline } from 'node:stream/promises';
 import { Readable } from 'node:stream';
 import type { ReadableStream as WebReadableStream } from 'node:stream/web';
 import type { FastifyPluginAsync } from 'fastify';
+import { z } from 'zod';
 import type { ServerLifecycleService } from '../../../servers/services/server-lifecycle.js';
 import type { ProcessRunner } from '../../../process-supervisor/services/process-runner.js';
 import type { AuthService } from '../../../auth-identity/services/auth-service.js';
@@ -11,6 +12,8 @@ import { createAuthHook, requireRole } from '../middleware/auth-hook.js';
 import type { CreateServerInstanceOptions, ServerInstance } from '../../../servers/models/server-instance.js';
 import type { PropertyValue } from '../../../servers/models/server-properties.js';
 import { minecraftVersionsService } from '../../../servers/services/minecraft-versions.js';
+import { findAvailablePort } from '../../../servers/services/port-allocator.js';
+import { pruneClientOnlyMods } from '../../../content-catalog/services/client-mod-filter.js';
 import { BackupService } from '../../../backups/index.js';
 import { FileManagerService } from '../../../file-manager/index.js';
 import { IdeBridge } from '../../desktop/ide-bridge.js';
@@ -838,6 +841,114 @@ export const serverRoutes: FastifyPluginAsync<ServerRoutesOptions> = async (fast
     } catch (err: unknown) {
       const message = err instanceof Error ? err.message : 'Error al exportar workspace';
       return reply.status(400).send({ error: message });
+    }
+  });
+
+  // 1-Click Auto-Fix for detected server crashes (ADMIN, OPERATOR)
+  const autoFixSchema = z.object({
+    code: z.enum([
+      'JAVA_VERSION_MISMATCH',
+      'OUT_OF_MEMORY',
+      'CLIENT_SIDE_MOD_ON_SERVER',
+      'PORT_ALREADY_IN_USE'
+    ]),
+    targetMod: z.string().trim().max(128).optional()
+  });
+
+  fastify.post<{
+    Params: { id: string };
+    Body: { code: string; targetMod?: string };
+  }>('/:id/auto-fix', { preHandler: [requireRole(['ADMIN', 'OPERATOR'])] }, async (request, reply) => {
+    const parsed = autoFixSchema.safeParse(request.body || {});
+    if (!parsed.success) {
+      return reply.status(400).send({ error: 'Código de diagnóstico inválido para auto-reparación' });
+    }
+
+    const instance = await serverLifecycle.getInstance(request.params.id);
+    if (!instance) {
+      return reply.status(404).send({ error: 'Servidor no encontrado' });
+    }
+
+    const { code, targetMod } = parsed.data;
+
+    try {
+      if (code === 'JAVA_VERSION_MISMATCH') {
+        const runtimes = await detectSystemRuntimes();
+        const best = selectBestRuntime(runtimes, instance.gameVersion);
+        if (!best) {
+          return reply.status(400).send({
+            error: 'No se encontró un runtime Java compatible instalado en el sistema. Descárgalo desde Java Manager.'
+          });
+        }
+        const updated = await serverLifecycle.updateInstance(instance.id, { javaPath: best.path });
+        return reply.status(200).send({
+          success: true,
+          action: code,
+          message: `Runtime Java actualizado a Java ${best.majorVersion} (${best.vendor}).`,
+          instance: updated
+        });
+      }
+
+      if (code === 'OUT_OF_MEMORY') {
+        const nextMemory = Math.min(16384, (instance.memoryMb || 2048) + 1024);
+        const updatedArgs = (instance.jvmArgs || []).map((arg) =>
+          arg.startsWith('-Xmx') ? `-Xmx${nextMemory}M` : arg
+        );
+        const updated = await serverLifecycle.updateInstance(instance.id, {
+          memoryMb: nextMemory,
+          jvmArgs: updatedArgs
+        });
+        return reply.status(200).send({
+          success: true,
+          action: code,
+          message: `Memoria RAM aumentada a ${nextMemory} MB.`,
+          instance: updated
+        });
+      }
+
+      if (code === 'CLIENT_SIDE_MOD_ON_SERVER') {
+        const modsDir = path.join(serverLifecycle.getInstanceDir(instance.id), 'mods');
+        const disabledDir = path.join(serverLifecycle.getInstanceDir(instance.id), 'mods_disabled');
+        const pruned = await pruneClientOnlyMods(modsDir);
+
+        if (targetMod && fs.existsSync(modsDir)) {
+          const cleanTarget = targetMod.toLowerCase();
+          const entries = await fs.promises.readdir(modsDir, { withFileTypes: true });
+          for (const entry of entries) {
+            if (entry.isFile() && entry.name.toLowerCase().includes(cleanTarget) && !pruned.includes(entry.name)) {
+              await fs.promises.mkdir(disabledDir, { recursive: true });
+              await fs.promises.rename(path.join(modsDir, entry.name), path.join(disabledDir, entry.name));
+              pruned.push(entry.name);
+            }
+          }
+        }
+
+        return reply.status(200).send({
+          success: true,
+          action: code,
+          prunedMods: pruned,
+          message:
+            pruned.length > 0
+              ? `Se desactivaron ${pruned.length} mod(s) exclusivos de cliente: ${pruned.join(', ')}.`
+              : 'No se encontraron mods de cliente conocidos en /mods.'
+        });
+      }
+
+      // PORT_ALREADY_IN_USE
+      const nextPort = await findAvailablePort((instance.port || 25565) + 1);
+      const props = await serverLifecycle.getProperties(instance.id);
+      props.properties['server-port'] = nextPort;
+      await serverLifecycle.saveProperties(instance.id, props);
+      const updated = await serverLifecycle.getInstance(instance.id);
+      return reply.status(200).send({
+        success: true,
+        action: code,
+        message: `Puerto reasignado automáticamente a ${nextPort}.`,
+        instance: updated
+      });
+    } catch (err: unknown) {
+      const message = err instanceof Error ? err.message : 'Error al aplicar auto-reparación';
+      return reply.status(500).send({ error: message });
     }
   });
 };

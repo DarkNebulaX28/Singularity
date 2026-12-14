@@ -254,6 +254,41 @@ describe('Delivery API (Fastify REST & WebSocket)', () => {
       expect(versionIds).toContain('1.21.4');
     });
 
+    it('should apply 1-click auto-fix for OUT_OF_MEMORY and PORT_ALREADY_IN_USE', async () => {
+      const loginRes = await app.inject({
+        method: 'POST',
+        url: '/api/auth/login',
+        payload: { username: 'admin', password: 'singularity' }
+      });
+      const { token } = JSON.parse(loginRes.payload);
+
+      const createRes = await app.inject({
+        method: 'POST',
+        url: '/api/servers',
+        headers: { authorization: `Bearer ${token}` },
+        payload: { name: 'AutoFix Test', loader: 'paper', gameVersion: '1.21.4', memoryMb: 2048 }
+      });
+      const srv = JSON.parse(createRes.payload);
+
+      const oomRes = await app.inject({
+        method: 'POST',
+        url: `/api/servers/${srv.id}/auto-fix`,
+        headers: { authorization: `Bearer ${token}` },
+        payload: { code: 'OUT_OF_MEMORY' }
+      });
+      expect(oomRes.statusCode).toBe(200);
+      expect(JSON.parse(oomRes.payload).instance.memoryMb).toBe(3072);
+
+      const portRes = await app.inject({
+        method: 'POST',
+        url: `/api/servers/${srv.id}/auto-fix`,
+        headers: { authorization: `Bearer ${token}` },
+        payload: { code: 'PORT_ALREADY_IN_USE' }
+      });
+      expect(portRes.statusCode).toBe(200);
+      expect(JSON.parse(portRes.payload).instance.port).not.toBe(srv.port);
+    });
+
     it('should tolerate empty body with application/json content-type on DELETE and POST', async () => {
       const createRes = await app.inject({
         method: 'POST',
