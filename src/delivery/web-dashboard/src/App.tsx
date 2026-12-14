@@ -9,6 +9,7 @@ import { LoginPage } from './pages/LoginPage.js';
 import { UserProfileModal } from './components/UserProfileModal.js';
 import { ConnectionSwitcherModal } from './components/ConnectionSwitcherModal.js';
 import { SingularityLogo } from './components/SingularityLogo.js';
+import { Button, ModalShell } from './components/ui/index.js';
 import type { ServerInstanceData } from './components/ServerCard.js';
 
 const ServerDetailPage = lazy(() => import('./pages/ServerDetailPage.js').then((m) => ({ default: m.ServerDetailPage })));
@@ -42,6 +43,16 @@ export const App: React.FC = () => {
   const [catalogTargetServerId, setCatalogTargetServerId] = useState<string | undefined>(undefined);
   const [catalogDefaultType, setCatalogDefaultType] = useState<'all' | 'mod' | 'plugin'>('all');
   const [serverCount, setServerCount] = useState<number>(0);
+  const [coreVersion, setCoreVersion] = useState<string>('0.2.0-alpha');
+
+  useEffect(() => {
+    fetch('/api/health')
+      .then((res) => (res.ok ? res.json() : null))
+      .then((data: { version?: string } | null) => {
+        if (data?.version) setCoreVersion(data.version);
+      })
+      .catch(() => {});
+  }, []);
 
   useEffect(() => {
     if (!token || !user) return;
@@ -82,7 +93,18 @@ export const App: React.FC = () => {
 
   // 2. Main Authenticated Application Layout
   return (
-    <div className="h-screen w-screen flex flex-col bg-nebula-950 overflow-hidden">
+    <div className="h-screen w-screen flex flex-col bg-[#04060a] relative overflow-hidden">
+      {/* Subtle Event Horizon Canvas Backdrop */}
+      <div
+        aria-hidden="true"
+        className="fixed inset-0 pointer-events-none"
+        style={{
+          background:
+            'radial-gradient(ellipse 68% 40% at 55% -8%, rgba(16, 185, 129, 0.08), rgba(6, 182, 212, 0.03) 45%, transparent 78%)'
+        }}
+      />
+      <div aria-hidden="true" className="fixed inset-0 bg-horizon-dots opacity-50 pointer-events-none" />
+
       {/* Top Header */}
       <Header
         onOpenCommandPalette={() => setIsCommandPaletteOpen(true)}
@@ -92,7 +114,7 @@ export const App: React.FC = () => {
       />
 
       {/* Main Workspace (Sidebar + Content Area) */}
-      <div className="flex-1 flex overflow-hidden">
+      <div className="relative z-10 flex-1 flex overflow-hidden">
         <Sidebar
           currentTab={currentTab}
           onSelectTab={(tab) => {
@@ -101,16 +123,17 @@ export const App: React.FC = () => {
           }}
           serverCount={serverCount}
           isAdmin={user.role === 'ADMIN'}
+          coreVersion={coreVersion}
         />
 
-        <main className={`flex-1 flex flex-col min-h-0 bg-nebula-950/70 ${selectedServer ? 'p-3 sm:p-4 overflow-hidden' : 'p-6 overflow-y-auto'}`}>
+        <main className={`flex-1 flex flex-col min-h-0 ${selectedServer ? 'p-3 sm:p-4 overflow-hidden' : 'p-6 overflow-y-auto'}`}>
           {/* First Login Mandatory Password Change Warning */}
           {user.mustChangePassword && (
-            <div className="mb-4 p-4 rounded-xl bg-nebula-warning/10 border border-nebula-warning/30 flex items-center justify-between shrink-0">
-              <div className="flex items-center gap-3">
-                <AlertTriangle className="w-5 h-5 text-nebula-warning shrink-0" />
-                <div>
-                  <h4 className="text-xs font-semibold text-nebula-warning">
+            <div className="mb-4 p-4 rounded-2xl bg-amber-500/10 border border-amber-400/25 backdrop-blur-md flex items-center justify-between gap-4 shrink-0 animate-eh-view">
+              <div className="flex items-center gap-3 min-w-0">
+                <AlertTriangle className="w-5 h-5 text-amber-400 shrink-0" />
+                <div className="min-w-0">
+                  <h4 className="text-xs font-semibold text-amber-300">
                     Rotación de contraseña requerida
                   </h4>
                   <p className="text-[11px] text-slate-300 mt-0.5">
@@ -118,16 +141,17 @@ export const App: React.FC = () => {
                   </p>
                 </div>
               </div>
-              <button
-                onClick={() => openProfileModal('security')}
-                className="px-3.5 py-1.5 text-xs font-bold bg-nebula-warning text-slate-950 rounded-lg hover:bg-amber-400 transition-colors shadow-sm"
-              >
+              <Button variant="warning" size="sm" onClick={() => openProfileModal('security')}>
                 Actualizar ahora
-              </button>
+              </Button>
             </div>
           )}
 
           {/* Tab Views */}
+          <div
+            key={`${currentTab}-${selectedServer?.id || 'list'}`}
+            className={`flex-1 flex flex-col min-h-0 animate-eh-view ${selectedServer ? 'overflow-hidden' : ''}`}
+          >
           <Suspense
             fallback={
               <div className="flex-1 flex items-center justify-center text-xs font-mono text-slate-500">
@@ -179,6 +203,7 @@ export const App: React.FC = () => {
               <SettingsPage onOpenProfileModal={(tab) => openProfileModal(tab || 'profile')} />
             )}
           </Suspense>
+          </div>
         </main>
       </div>
 
@@ -206,68 +231,59 @@ export const App: React.FC = () => {
       />
 
       {/* SFTP Guide Modal for Antigravity IDE */}
-      {isSftpModalOpen && (
-        <div
-          className="fixed inset-0 z-50 bg-black/75 backdrop-blur-sm flex items-center justify-center p-4 animate-in fade-in duration-150"
-          onClick={() => setIsSftpModalOpen(false)}
-        >
-          <div
-            className="w-full max-w-md bg-nebula-900 border border-nebula-750 rounded-2xl shadow-2xl overflow-hidden"
-            onClick={(e) => e.stopPropagation()}
-          >
-            <div className="h-1 w-full bg-nebula-cyber" />
-            <div className="p-6">
-              <div className="flex items-center gap-2.5 text-nebula-cyber font-bold text-sm mb-2">
-                <Terminal className="w-5 h-5" />
-                <span>Conexión SFTP Directa (Antigravity IDE)</span>
-              </div>
-              <p className="text-xs text-slate-400 leading-relaxed mb-4">
-                Singularity incluye un servidor SFTP nativo en el puerto 2022. Conéctalo desde Antigravity IDE o VS Code para editar archivos en vivo con latencia cero.
-              </p>
+      <ModalShell
+        isOpen={isSftpModalOpen}
+        onClose={() => setIsSftpModalOpen(false)}
+        title="Conexión SFTP Directa"
+        subtitle="Antigravity IDE y VS Code"
+        icon={<Terminal className="w-4 h-4 text-cyan-400" />}
+        badge="Puerto :2022"
+        badgeTone="cyan"
+        maxWidth="md"
+        footer={
+          <div className="w-full flex items-center justify-between gap-3">
+            <Button
+              variant="ghost"
+              size="sm"
+              leftIcon={copiedSftp ? <CheckCircle2 className="w-3.5 h-3.5 text-emerald-400" /> : <Copy className="w-3.5 h-3.5 text-cyan-400" />}
+              onClick={() => {
+                const sftpHost = window.location.hostname || 'localhost';
+                navigator.clipboard.writeText(`sftp://${user.username}@${sftpHost}:2022`);
+                setCopiedSftp(true);
+                setTimeout(() => setCopiedSftp(false), 2000);
+              }}
+            >
+              {copiedSftp ? '¡URI Copiada!' : 'Copiar URI SFTP'}
+            </Button>
+            <Button variant="secondary" size="sm" onClick={() => setIsSftpModalOpen(false)}>
+              Entendido
+            </Button>
+          </div>
+        }
+      >
+        <p className="text-xs text-slate-400 leading-relaxed mb-4">
+          Singularity incluye un servidor SFTP nativo en el puerto 2022. Conéctalo desde Antigravity IDE o VS Code para editar archivos en vivo con latencia cero.
+        </p>
 
-              <div className="bg-nebula-950 p-3.5 rounded-xl border border-nebula-800 font-mono text-xs space-y-2 mb-4 tabular-nums">
-                <div className="flex justify-between text-slate-300">
-                  <span className="text-slate-500">Host:</span>
-                  <span>localhost / IP del VPS</span>
-                </div>
-                <div className="flex justify-between text-slate-300">
-                  <span className="text-slate-500">Puerto SFTP:</span>
-                  <span className="text-nebula-accent font-semibold">2022</span>
-                </div>
-                <div className="flex justify-between text-slate-300">
-                  <span className="text-slate-500">Usuario:</span>
-                  <span>{user.username}</span>
-                </div>
-                <div className="flex justify-between text-slate-300">
-                  <span className="text-slate-500">Raíz de Servidores:</span>
-                  <span className="text-slate-400">/data/servers</span>
-                </div>
-              </div>
-
-              <div className="flex items-center justify-between pt-2">
-                <button
-                  onClick={() => {
-                    const sftpHost = window.location.hostname || 'localhost';
-                    navigator.clipboard.writeText(`sftp://${user.username}@${sftpHost}:2022`);
-                    setCopiedSftp(true);
-                    setTimeout(() => setCopiedSftp(false), 2000);
-                  }}
-                  className="flex items-center gap-1.5 text-xs font-mono text-nebula-cyber hover:text-cyan-300 transition-colors"
-                >
-                  {copiedSftp ? <CheckCircle2 className="w-3.5 h-3.5 text-nebula-accent" /> : <Copy className="w-3.5 h-3.5" />}
-                  <span>{copiedSftp ? '¡URI Copiada!' : 'Copiar URI SFTP'}</span>
-                </button>
-                <button
-                  onClick={() => setIsSftpModalOpen(false)}
-                  className="px-4 py-1.5 bg-nebula-800 hover:bg-nebula-700 text-slate-200 text-xs font-semibold rounded-lg transition-colors"
-                >
-                  Entendido
-                </button>
-              </div>
-            </div>
+        <div className="eh-recessed p-3.5 rounded-xl font-mono text-xs space-y-2 tabular-nums">
+          <div className="flex justify-between text-slate-300">
+            <span className="text-slate-500">Host:</span>
+            <span>{typeof window !== 'undefined' ? window.location.hostname || 'localhost' : 'localhost'}</span>
+          </div>
+          <div className="flex justify-between text-slate-300">
+            <span className="text-slate-500">Puerto SFTP:</span>
+            <span className="text-emerald-400 font-semibold">2022</span>
+          </div>
+          <div className="flex justify-between text-slate-300">
+            <span className="text-slate-500">Usuario:</span>
+            <span>{user.username}</span>
+          </div>
+          <div className="flex justify-between text-slate-300">
+            <span className="text-slate-500">Raíz de Servidores:</span>
+            <span className="text-slate-400">/data/servers</span>
           </div>
         </div>
-      )}
+      </ModalShell>
 
       {/* User Profile & Security Personalization Modal */}
       <UserProfileModal

@@ -35,9 +35,12 @@ export const CommandPalette: React.FC<CommandPaletteProps> = ({
     if (isOpen) {
       setQuery('');
       setSelectedIndex(0);
-      api.get<ServerInstanceData[]>('/servers').then((list) => {
-        if (Array.isArray(list)) setServers(list);
-      }).catch(() => {});
+      api
+        .get<ServerInstanceData[]>('/servers')
+        .then((list) => {
+          if (Array.isArray(list)) setServers(list);
+        })
+        .catch(() => {});
     }
   }, [isOpen]);
 
@@ -46,7 +49,8 @@ export const CommandPalette: React.FC<CommandPaletteProps> = ({
       id: `srv-${srv.id}`,
       label: `Abrir servidor: ${srv.name} (${srv.loader.toUpperCase()} ${srv.gameVersion})`,
       icon: Server,
-      category: srv.status === 'online' ? '🟢 ONLINE' : '⚪ INSTANCIA',
+      category: srv.status === 'online' ? 'Online' : 'Instancia',
+      statusDot: srv.status === 'online' ? 'bg-emerald-400' : 'bg-slate-500',
       action: () => {
         onNavigate('servers');
         onSelectServer?.(srv);
@@ -61,6 +65,7 @@ export const CommandPalette: React.FC<CommandPaletteProps> = ({
         label: 'Crear nuevo servidor Minecraft (Paper, Purpur, Fabric, Forge...)',
         icon: Plus,
         category: 'Servidores',
+        statusDot: undefined,
         action: () => {
           onOpenCreateWizard();
           onClose();
@@ -71,6 +76,7 @@ export const CommandPalette: React.FC<CommandPaletteProps> = ({
         label: 'Ir a Mission Control (Panel Principal de Servidores)',
         icon: Terminal,
         category: 'Navegación',
+        statusDot: undefined,
         action: () => {
           onNavigate('servers');
           onClose();
@@ -81,6 +87,7 @@ export const CommandPalette: React.FC<CommandPaletteProps> = ({
         label: 'Explorar Catálogo Singularity (Plugins, Mods, Modpacks)',
         icon: Package,
         category: 'Navegación',
+        statusDot: undefined,
         action: () => {
           onNavigate('catalog');
           onClose();
@@ -91,6 +98,7 @@ export const CommandPalette: React.FC<CommandPaletteProps> = ({
         label: 'Gestionar Runtimes de Java (Adoptium Temurin JDK)',
         icon: Cpu,
         category: 'Navegación',
+        statusDot: undefined,
         action: () => {
           onNavigate('java');
           onClose();
@@ -101,6 +109,7 @@ export const CommandPalette: React.FC<CommandPaletteProps> = ({
         label: 'Gestionar Cuentas y Permisos RBAC',
         icon: Users,
         category: 'Navegación',
+        statusDot: undefined,
         action: () => {
           onNavigate('users');
           onClose();
@@ -111,6 +120,7 @@ export const CommandPalette: React.FC<CommandPaletteProps> = ({
         label: 'Abrir Configuración del Sistema e IDE Predeterminado',
         icon: Settings,
         category: 'Sistema',
+        statusDot: undefined,
         action: () => {
           onNavigate('settings');
           onClose();
@@ -121,6 +131,7 @@ export const CommandPalette: React.FC<CommandPaletteProps> = ({
         label: 'Conectar vía SFTP en Antigravity IDE / VS Code (:2022)',
         icon: Terminal,
         category: 'Herramientas',
+        statusDot: undefined,
         action: () => {
           onOpenSftpModal();
           onClose();
@@ -131,6 +142,7 @@ export const CommandPalette: React.FC<CommandPaletteProps> = ({
         label: 'Cambiar contraseña de acceso del operador',
         icon: Key,
         category: 'Seguridad',
+        statusDot: undefined,
         action: () => {
           onOpenPasswordModal();
           onClose();
@@ -141,6 +153,7 @@ export const CommandPalette: React.FC<CommandPaletteProps> = ({
         label: 'Cerrar sesión en Singularity',
         icon: LogOut,
         category: 'Seguridad',
+        statusDot: undefined,
         action: () => {
           onLogout();
           onClose();
@@ -192,38 +205,42 @@ export const CommandPalette: React.FC<CommandPaletteProps> = ({
     return () => window.removeEventListener('keydown', handleKeyDown);
   }, [isOpen, onClose, onToggle, filtered, selectedIndex]);
 
+  // High-frequency keyboard launcher: zero open/close animation delay
   if (!isOpen) return null;
 
   return (
     <div
-      className="fixed inset-0 z-50 bg-black/70 backdrop-blur-md flex items-start justify-center pt-20 p-4 select-none"
+      className="fixed inset-0 z-[95] bg-black/70 backdrop-blur-sm flex items-start justify-center pt-20 p-4 select-none"
       onClick={onClose}
     >
       <div
+        role="dialog"
+        aria-modal="true"
+        aria-label="Paleta de comandos"
         onClick={(e) => e.stopPropagation()}
-        className="w-full max-w-xl bg-nebula-900 border border-nebula-750 rounded-2xl shadow-2xl overflow-hidden animate-in fade-in zoom-in-95 duration-150"
+        className="w-full max-w-xl eh-glass rounded-[22px] overflow-hidden"
       >
         {/* Search Input Bar */}
-        <div className="flex items-center gap-3 px-4 py-3.5 border-b border-nebula-800 bg-nebula-950">
-          <Search className="w-4 h-4 text-nebula-accent shrink-0" />
+        <div className="flex items-center gap-3 px-4 py-3.5 border-b border-white/[0.07] bg-black/30">
+          <Search className="w-4 h-4 text-emerald-400 shrink-0" />
           <input
             autoFocus
             type="text"
             value={query}
             onChange={(e) => setQuery(e.target.value)}
-            placeholder="Busca un servidor, plugin, comando o sección (↑/↓ para navegar)..."
-            className="w-full bg-transparent text-xs font-mono text-slate-100 placeholder-slate-500 focus:outline-none"
+            placeholder="Busca un servidor, plugin, comando o sección..."
+            className="w-full bg-transparent text-sm text-slate-100 placeholder-slate-500 focus:outline-none"
           />
-          <kbd className="text-[10px] font-mono px-1.5 py-0.5 bg-nebula-850 text-slate-400 rounded border border-nebula-700 shrink-0">
+          <kbd className="text-[10px] font-mono px-1.5 py-0.5 bg-white/[0.06] text-slate-400 rounded-md border border-white/[0.08] shrink-0">
             ESC
           </kbd>
         </div>
 
         {/* Action List */}
-        <div className="max-h-80 overflow-y-auto p-2 space-y-1">
+        <div className="max-h-80 overflow-y-auto p-2 space-y-0.5">
           {filtered.length === 0 ? (
             <div className="py-10 text-center text-xs font-mono text-slate-500">
-              No se encontraron acciones ni servidores para "{query}"
+              No se encontraron acciones ni servidores para &ldquo;{query}&rdquo;
             </div>
           ) : (
             filtered.map((act, idx) => {
@@ -232,27 +249,29 @@ export const CommandPalette: React.FC<CommandPaletteProps> = ({
               return (
                 <button
                   key={act.id}
+                  type="button"
                   onMouseEnter={() => setSelectedIndex(idx)}
                   onClick={act.action}
-                  className={`w-full flex items-center justify-between px-3 py-2.5 rounded-xl text-xs transition-all text-left group ${
+                  className={`w-full flex items-center justify-between px-3 py-2.5 rounded-xl text-xs text-left cursor-pointer ${
                     isSelected
-                      ? 'bg-nebula-800 text-white border border-nebula-accent/40 shadow-sm'
-                      : 'text-slate-300 hover:text-white hover:bg-nebula-850 border border-transparent'
+                      ? 'bg-white/[0.08] text-white border border-white/[0.1]'
+                      : 'text-slate-300 hover:text-white hover:bg-white/[0.04] border border-transparent'
                   }`}
                 >
                   <div className="flex items-center gap-2.5 min-w-0">
                     <Icon
-                      className={`w-4 h-4 shrink-0 transition-colors ${
-                        isSelected ? 'text-nebula-accent' : 'text-slate-400 group-hover:text-nebula-accent'
+                      className={`w-4 h-4 shrink-0 ${
+                        isSelected ? 'text-emerald-400' : 'text-slate-400'
                       }`}
                     />
                     <span className="truncate font-medium">{act.label}</span>
                   </div>
                   <div className="flex items-center gap-2 shrink-0 ml-2">
-                    <span className="text-[10px] font-mono px-1.5 py-0.5 rounded bg-nebula-950 text-slate-400 border border-nebula-800">
-                      {act.category}
+                    <span className="inline-flex items-center gap-1.5 text-[10px] font-mono px-2 py-0.5 rounded-md bg-black/35 text-slate-400 border border-white/[0.06]">
+                      {act.statusDot && <span className={`w-1.5 h-1.5 rounded-full ${act.statusDot}`} />}
+                      <span>{act.category}</span>
                     </span>
-                    {isSelected && <CornerDownLeft className="w-3.5 h-3.5 text-nebula-accent" />}
+                    {isSelected && <CornerDownLeft className="w-3.5 h-3.5 text-emerald-400" />}
                   </div>
                 </button>
               );
@@ -261,9 +280,9 @@ export const CommandPalette: React.FC<CommandPaletteProps> = ({
         </div>
 
         {/* Footer Hints */}
-        <div className="px-4 py-2 border-t border-nebula-800 bg-nebula-950/90 flex items-center justify-between text-[10px] font-mono text-slate-500">
-          <span>↑↓ Navegar &bull; Enter Ejecutar &bull; Esc Cerrar</span>
-          <span className="text-nebula-cyber">Singularity Command Center</span>
+        <div className="px-4 py-2.5 border-t border-white/[0.06] bg-black/30 flex items-center justify-between text-[11px] font-mono text-slate-500">
+          <span>&uarr;&darr; Navegar &middot; Enter Ejecutar &middot; Esc Cerrar</span>
+          <span className="text-cyan-400/80">Singularity Command</span>
         </div>
       </div>
     </div>
