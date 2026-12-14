@@ -289,7 +289,7 @@ export const UsersManagementPage: React.FC = () => {
       <PageHeader
         title="Gestor de Cuentas, Accesos & Auditoría"
         subtitle="Administra operadores, permisos por servidor y revisa el historial de seguridad del sistema."
-        badge={`${totalCount} Cuentas`}
+        badge={`${totalCount} ${totalCount === 1 ? 'Cuenta' : 'Cuentas'}`}
         icon={<Users className="w-5 h-5" />}
         actions={
           <div className="flex items-center gap-2.5 flex-wrap">

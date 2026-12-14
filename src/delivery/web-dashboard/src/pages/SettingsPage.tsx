@@ -25,6 +25,7 @@ import { Button, PageHeader } from '../components/ui/index.js';
 import type { AutoStartSettings, DesktopNotificationConfig } from '../types/desktop.js';
 
 interface SettingsPageProps {
+  coreVersion?: string;
   onOpenProfileModal: (tab?: 'profile' | 'security') => void;
 }
 
@@ -38,7 +39,10 @@ const DEFAULT_PREFS = {
   preferredIde: 'antigravity'
 };
 
-export const SettingsPage: React.FC<SettingsPageProps> = ({ onOpenProfileModal }) => {
+export const SettingsPage: React.FC<SettingsPageProps> = ({
+  coreVersion = '0.2.0-alpha',
+  onOpenProfileModal
+}) => {
   const { user, logout } = useAuth();
   const isDesktop = Boolean(window.singularityDesktop?.isElectron);
 
@@ -223,24 +227,26 @@ export const SettingsPage: React.FC<SettingsPageProps> = ({ onOpenProfileModal }
         badge={isDesktop ? 'Desktop App' : 'Web Console'}
         icon={<Settings className="w-5 h-5" />}
         actions={
-          <div className="flex items-center gap-2">
-            <Button
-              variant="ghost"
-              size="sm"
-              onClick={handleResetDefaults}
-              leftIcon={<RotateCcw className="w-3.5 h-3.5" />}
-            >
-              Restaurar
-            </Button>
-            <Button
-              variant="primary"
-              size="sm"
-              onClick={() => handleSavePreferences()}
-              leftIcon={<Save className="w-3.5 h-3.5" />}
-            >
-              Guardar Preferencias
-            </Button>
-          </div>
+          activeSection !== 'account' ? (
+            <div className="flex items-center gap-2">
+              <Button
+                variant="ghost"
+                size="sm"
+                onClick={handleResetDefaults}
+                leftIcon={<RotateCcw className="w-3.5 h-3.5" />}
+              >
+                Restaurar
+              </Button>
+              <Button
+                variant="primary"
+                size="sm"
+                onClick={() => handleSavePreferences()}
+                leftIcon={<Save className="w-3.5 h-3.5" />}
+              >
+                Guardar Preferencias
+              </Button>
+            </div>
+          ) : undefined
         }
       />
 
@@ -390,7 +396,7 @@ export const SettingsPage: React.FC<SettingsPageProps> = ({ onOpenProfileModal }
                     variant="lockup"
                     size="sm"
                     animated
-                    versionBadge="v0.1.3-alpha"
+                    versionBadge={coreVersion.startsWith('v') ? coreVersion : `v${coreVersion}`}
                     subtitle="NebulaX Studio · Orbital Voxel Edition"
                   />
                   <p className="text-[11px] text-slate-400 leading-relaxed">
@@ -495,11 +501,6 @@ export const SettingsPage: React.FC<SettingsPageProps> = ({ onOpenProfileModal }
                 </div>
               </div>
 
-              <div className="flex items-center justify-end gap-2 pt-2 border-t border-white/[0.06]">
-                <Button type="submit" variant="primary" size="sm" leftIcon={<Save className="w-3.5 h-3.5" />}>
-                  Guardar Preferencias de Terminal
-                </Button>
-              </div>
             </form>
           )}
 

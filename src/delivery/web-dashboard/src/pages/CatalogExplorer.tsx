@@ -143,12 +143,22 @@ export const CatalogExplorer: React.FC<CatalogExplorerProps> = ({
         }
 
         if (targetServer) {
-          if (targetServer.gameVersion) {
-            params.set('gameVersion', targetServer.gameVersion);
-          }
           const sw = targetServer.loader.toLowerCase();
-          if (['fabric', 'forge', 'neoforge', 'quilt', 'paper', 'spigot', 'purpur', 'folia'].includes(sw)) {
-            params.set('loader', sw);
+          const isPluginServer = ['paper', 'spigot', 'purpur', 'folia', 'velocity', 'waterfall'].includes(sw);
+          const isModServer = ['fabric', 'forge', 'neoforge', 'quilt'].includes(sw);
+          const compatible =
+            pType === 'all' ||
+            (pType === 'plugin' && isPluginServer) ||
+            ((pType === 'mod' || pType === 'modpack') && isModServer) ||
+            pType === 'datapack';
+
+          if (compatible) {
+            if (targetServer.gameVersion) {
+              params.set('gameVersion', targetServer.gameVersion);
+            }
+            if (pType !== 'datapack' && (isPluginServer || isModServer)) {
+              params.set('loader', sw);
+            }
           }
         }
 
@@ -215,7 +225,7 @@ export const CatalogExplorer: React.FC<CatalogExplorerProps> = ({
       {/* Page Header */}
       <PageHeader
         title="Catálogo Unificado de Contenido"
-        subtitle="Explora e instala mods, plugins, modpacks y datapacks directamente desde Modrinth, CurseForge y Hangar."
+        subtitle="Explora e instala mods, plugins, modpacks y datapacks directamente desde Modrinth, CurseForge y PaperMC."
         badge="v2 API"
         icon={<Package className="w-5 h-5" />}
         actions={

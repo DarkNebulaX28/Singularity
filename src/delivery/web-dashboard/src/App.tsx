@@ -245,7 +245,10 @@ export const App: React.FC = () => {
               {currentTab === 'java' && <JavaManagerPage />}
 
               {currentTab === 'settings' && (
-                <SettingsPage onOpenProfileModal={(tab) => openProfileModal(tab || 'profile')} />
+                <SettingsPage
+                  coreVersion={coreVersion}
+                  onOpenProfileModal={(tab) => openProfileModal(tab || 'profile')}
+                />
               )}
             </Suspense>
           </div>
