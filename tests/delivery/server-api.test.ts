@@ -374,4 +374,62 @@ describe('Delivery API (Fastify REST & WebSocket)', () => {
       expect(ids).toContain('papermc');
     });
   });
+
+  describe('CORS Same-Origin & Untrusted Origin Handling', () => {
+    it('should allow same-origin remote requests without returning HTTP 500', async () => {
+      const healthRes = await app.inject({
+        method: 'GET',
+        url: '/api/health',
+        headers: {
+          host: 'singularity.nebulaxstudio.top',
+          origin: 'https://singularity.nebulaxstudio.top'
+        }
+      });
+
+      expect(healthRes.statusCode).toBe(200);
+      expect(healthRes.headers['access-control-allow-origin']).toBe('https://singularity.nebulaxstudio.top');
+
+      const loginRes = await app.inject({
+        method: 'POST',
+        url: '/api/auth/login',
+        headers: {
+          host: 'singularity.nebulaxstudio.top',
+          origin: 'https://singularity.nebulaxstudio.top'
+        },
+        payload: { username: 'admin', password: 'singularity' }
+      });
+
+      expect(loginRes.statusCode).toBe(200);
+      expect(loginRes.headers['access-control-allow-origin']).toBe('https://singularity.nebulaxstudio.top');
+    });
+
+    it('should allow proxied same-origin requests via x-forwarded-host', async () => {
+      const res = await app.inject({
+        method: 'GET',
+        url: '/api/health',
+        headers: {
+          host: '127.0.0.1:3000',
+          'x-forwarded-host': 'singularity.nebulaxstudio.top:443',
+          origin: 'https://singularity.nebulaxstudio.top'
+        }
+      });
+
+      expect(res.statusCode).toBe(200);
+      expect(res.headers['access-control-allow-origin']).toBe('https://singularity.nebulaxstudio.top');
+    });
+
+    it('should omit CORS headers without HTTP 500 for untrusted cross-origin requests', async () => {
+      const res = await app.inject({
+        method: 'GET',
+        url: '/api/health',
+        headers: {
+          host: 'singularity.nebulaxstudio.top',
+          origin: 'https://evil.example'
+        }
+      });
+
+      expect(res.statusCode).toBe(200);
+      expect(res.headers['access-control-allow-origin']).toBeUndefined();
+    });
+  });
 });

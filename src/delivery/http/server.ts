@@ -72,24 +72,39 @@ export async function buildServer(options: ServerOptions = {}): Promise<FastifyI
     .filter(Boolean);
 
   await fastify.register(cors, {
-    origin: (origin, cb) => {
+    delegator: (req, cb) => {
+      const origin = req.headers.origin;
       if (!origin) {
-        cb(null, true);
+        cb(null, { origin: true, credentials: true });
         return;
       }
+
+      let isAllowed = false;
       try {
         const parsed = new URL(origin);
         const isLocal = parsed.hostname === 'localhost' || parsed.hostname === '127.0.0.1';
-        if (isLocal || allowedCorsOrigins.includes(origin)) {
-          cb(null, true);
-          return;
+
+        const forwardedHost = req.headers['x-forwarded-host'];
+        const rawHost = Array.isArray(forwardedHost) ? forwardedHost[0] : forwardedHost || req.headers.host;
+        const requestHost = typeof rawHost === 'string' ? rawHost.split(',')[0]?.trim() : undefined;
+
+        let isSameOrigin = false;
+        if (requestHost) {
+          try {
+            const normalizedReqHost = new URL(`${parsed.protocol}//${requestHost}`).host.toLowerCase();
+            isSameOrigin = parsed.host.toLowerCase() === normalizedReqHost;
+          } catch {
+            isSameOrigin = false;
+          }
         }
+
+        isAllowed = isLocal || isSameOrigin || allowedCorsOrigins.includes(origin);
       } catch {
-        // Invalid origin
+        isAllowed = false;
       }
-      cb(new Error('Origen no permitido por política CORS'), false);
-    },
-    credentials: true
+
+      cb(null, isAllowed ? { origin: true, credentials: true } : { origin: false });
+    }
   });
 
   fastify.addHook('onSend', async (_request, reply) => {
@@ -215,7 +230,7 @@ export async function buildServer(options: ServerOptions = {}): Promise<FastifyI
   await fastify.register(consoleSocketPlugin, { processRunner, authService });
 
   // Public Healthcheck endpoint for Docker, Coolify, and CasaOS
-  let appVersion = '0.1.3-alpha';
+  let appVersion = '0.2.0-alpha';
   try {
     const pkgPath = path.resolve(process.cwd(), 'package.json');
     if (fs.existsSync(pkgPath)) {
