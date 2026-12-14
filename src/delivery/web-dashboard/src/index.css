@@ -418,6 +418,96 @@
     animation: horizon-ripple 650ms cubic-bezier(0.23, 1, 0.32, 1) forwards;
   }
 
+  /* ======================================================== */
+  /* EVENT HORIZON SHARED DESIGN TOKENS & MOTION SYSTEM       */
+  /* ======================================================== */
+
+  .eh-glass {
+    background: rgba(11, 16, 26, 0.78);
+    backdrop-filter: blur(20px);
+    -webkit-backdrop-filter: blur(20px);
+    border: 1px solid rgba(255, 255, 255, 0.08);
+    box-shadow:
+      0 24px 64px -20px rgba(0, 0, 0, 0.8),
+      inset 0 1px 0 0 rgba(255, 255, 255, 0.11);
+  }
+
+  .eh-surface {
+    background: rgba(12, 17, 28, 0.72);
+    border: 1px solid rgba(255, 255, 255, 0.07);
+    box-shadow: inset 0 1px 0 0 rgba(255, 255, 255, 0.06);
+  }
+
+  .eh-recessed {
+    background: rgba(0, 0, 0, 0.36);
+    border: 1px solid rgba(255, 255, 255, 0.08);
+    box-shadow: inset 0 1px 2px rgba(0, 0, 0, 0.45);
+  }
+
+  .eh-cta-primary {
+    box-shadow:
+      inset 0 1px 0 rgba(255, 255, 255, 0.62),
+      0 8px 24px -8px rgba(16, 185, 129, 0.4);
+  }
+
+  @keyframes eh-view-enter {
+    from {
+      opacity: 0;
+      transform: translateY(6px);
+    }
+    to {
+      opacity: 1;
+      transform: translateY(0);
+    }
+  }
+
+  @keyframes eh-backdrop-in {
+    from {
+      opacity: 0;
+    }
+    to {
+      opacity: 1;
+    }
+  }
+
+  @keyframes eh-modal-in {
+    from {
+      opacity: 0;
+      transform: translateY(6px) scale(0.965);
+    }
+    to {
+      opacity: 1;
+      transform: translateY(0) scale(1);
+    }
+  }
+
+  @keyframes eh-toast-in {
+    from {
+      opacity: 0;
+      transform: translateY(10px) scale(0.97);
+    }
+    to {
+      opacity: 1;
+      transform: translateY(0) scale(1);
+    }
+  }
+
+  .animate-eh-view {
+    animation: eh-view-enter 200ms cubic-bezier(0.23, 1, 0.32, 1) both;
+  }
+
+  .animate-eh-backdrop {
+    animation: eh-backdrop-in 160ms ease-out both;
+  }
+
+  .animate-eh-modal {
+    animation: eh-modal-in 200ms cubic-bezier(0.23, 1, 0.32, 1) both;
+  }
+
+  .animate-eh-toast {
+    animation: eh-toast-in 200ms cubic-bezier(0.23, 1, 0.32, 1) both;
+  }
+
   /* Reduced Motion Accessibility Guard */
   @media (prefers-reduced-motion: reduce) {
     .singularity-logo-animated *,
@@ -426,7 +516,11 @@
     .animate-login-shake,
     .animate-horizon-orbit,
     .animate-horizon-orbit-reverse,
-    .animate-horizon-ripple {
+    .animate-horizon-ripple,
+    .animate-eh-view,
+    .animate-eh-backdrop,
+    .animate-eh-modal,
+    .animate-eh-toast {
       animation: none !important;
       transition: none !important;
       opacity: 1 !important;
