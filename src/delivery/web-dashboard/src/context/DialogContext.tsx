@@ -191,7 +191,7 @@ export const DialogProvider: React.FC<{ children: React.ReactNode }> = ({ childr
 
       {/* Non-Blocking Event Horizon Toasts Stack */}
       {toasts.length > 0 && (
-        <div className="fixed bottom-4 right-4 z-[110] flex flex-col gap-2 max-w-sm w-full pointer-events-none">
+        <div className="fixed top-[72px] right-6 z-[110] flex flex-col gap-2 max-w-md w-[calc(100vw-2rem)] sm:w-auto pointer-events-none">
           {toasts.map((t) => {
             const borderTone =
               t.variant === 'error'
@@ -205,19 +205,19 @@ export const DialogProvider: React.FC<{ children: React.ReactNode }> = ({ childr
             return (
               <div
                 key={t.id}
-                className={`pointer-events-auto eh-glass px-3.5 py-3 rounded-2xl border ${borderTone} flex items-center justify-between gap-3 text-xs text-slate-100 animate-eh-toast`}
+                className={`pointer-events-auto eh-glass px-3.5 py-3 rounded-2xl border ${borderTone} flex items-start justify-between gap-3 text-xs text-slate-100 animate-eh-toast`}
               >
-                <div className="flex items-center gap-2.5 min-w-0">
+                <div className="flex items-start gap-2.5 min-w-0">
                   {t.variant === 'error' ? (
-                    <ShieldAlert className="w-4 h-4 text-rose-400 shrink-0" />
+                    <ShieldAlert className="w-4 h-4 text-rose-400 shrink-0 mt-0.5" />
                   ) : t.variant === 'warning' ? (
-                    <AlertTriangle className="w-4 h-4 text-amber-400 shrink-0" />
+                    <AlertTriangle className="w-4 h-4 text-amber-400 shrink-0 mt-0.5" />
                   ) : t.variant === 'success' ? (
-                    <CheckCircle2 className="w-4 h-4 text-emerald-400 shrink-0" />
+                    <CheckCircle2 className="w-4 h-4 text-emerald-400 shrink-0 mt-0.5" />
                   ) : (
-                    <Info className="w-4 h-4 text-cyan-400 shrink-0" />
+                    <Info className="w-4 h-4 text-cyan-400 shrink-0 mt-0.5" />
                   )}
-                  <span className="truncate font-medium">{t.message}</span>
+                  <span className="font-medium leading-snug break-words">{t.message}</span>
                 </div>
                 <button
                   type="button"

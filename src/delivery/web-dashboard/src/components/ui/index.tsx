@@ -1,4 +1,5 @@
 import React, { useEffect } from 'react';
+import { createPortal } from 'react-dom';
 import { X } from 'lucide-react';
 
 /* -------------------------------------------------------------------------- */
@@ -295,7 +296,7 @@ export const ModalShell: React.FC<ModalShellProps> = ({
 
   if (!isOpen) return null;
 
-  return (
+  const modalContent = (
     <div
       className="fixed inset-0 z-[90] bg-black/75 backdrop-blur-md flex items-center justify-center p-4 animate-eh-backdrop select-none"
       onClick={onClose}
@@ -304,7 +305,7 @@ export const ModalShell: React.FC<ModalShellProps> = ({
         role="dialog"
         aria-modal="true"
         onClick={(e) => e.stopPropagation()}
-        className={`relative w-full ${MODAL_WIDTHS[maxWidth]} eh-glass rounded-[24px] overflow-hidden flex flex-col max-h-[90vh] animate-eh-modal`}
+        className={`relative w-full ${MODAL_WIDTHS[maxWidth]} bg-[#0a0f19]/95 backdrop-blur-2xl border border-white/[0.1] shadow-[0_28px_80px_-16px_rgba(0,0,0,0.92),inset_0_1px_0_rgba(255,255,255,0.11)] rounded-[24px] overflow-hidden flex flex-col max-h-[90vh] animate-eh-modal`}
       >
         <div className="px-6 py-4 border-b border-white/[0.06] bg-black/25 flex items-center justify-between gap-4 shrink-0">
           <div className="flex items-center gap-3 min-w-0">
@@ -342,7 +343,7 @@ export const ModalShell: React.FC<ModalShellProps> = ({
           </button>
         </div>
 
-        <div className="p-6 overflow-y-auto text-sm text-slate-300 select-text">
+        <div className="p-6 min-h-0 flex-1 overflow-y-auto text-sm text-slate-300 select-text">
           {children}
         </div>
 
@@ -354,6 +355,8 @@ export const ModalShell: React.FC<ModalShellProps> = ({
       </div>
     </div>
   );
+
+  return typeof document !== 'undefined' ? createPortal(modalContent, document.body) : modalContent;
 };
 
 /* -------------------------------------------------------------------------- */

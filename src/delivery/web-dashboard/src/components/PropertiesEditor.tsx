@@ -498,7 +498,7 @@ export const PropertiesEditor: React.FC<PropertiesEditorProps> = ({
       </div>
 
       {/* 1-Click Presets Bar */}
-      <div className="p-3 rounded-xl eh-recessed flex flex-wrap items-center justify-between gap-2 text-xs">
+      <div className="p-3 rounded-xl eh-recessed flex flex-wrap items-center justify-start gap-3 text-xs">
         <span className="text-[11px] font-mono text-slate-400 font-medium">
           Presets rápidos:
         </span>

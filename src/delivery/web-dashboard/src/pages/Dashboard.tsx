@@ -213,6 +213,9 @@ export const Dashboard: React.FC<DashboardProps> = ({
                 Control de Flota
               </span>
               <div className="flex items-center gap-1.5 mt-1.5">
+                {servers.length === 0 && (
+                  <span className="text-xs font-mono text-slate-500">Sin instancias</span>
+                )}
                 {servers.length > 0 && (
                   <Button
                     variant="secondary"
