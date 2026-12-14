@@ -98,8 +98,34 @@ export const LoginPage: React.FC<LoginPageProps> = ({
   const [latencyHistory, setLatencyHistory] = useState<number[]>([]);
   const [coreVersion, setCoreVersion] = useState<string>('0.2.0-alpha');
   const [coreUptime, setCoreUptime] = useState<number | null>(null);
+  const [rippleKey, setRippleKey] = useState<number>(0);
 
   const stageRef = useRef<HTMLDivElement | null>(null);
+  const emblemRef = useRef<HTMLDivElement | null>(null);
+
+  const handleEmblemPointerMove = (e: React.PointerEvent<HTMLButtonElement>) => {
+    const el = emblemRef.current;
+    if (!el || typeof window === 'undefined') return;
+    if (window.matchMedia?.('(prefers-reduced-motion: reduce)').matches) return;
+    const rect = e.currentTarget.getBoundingClientRect();
+    const nx = ((e.clientX - rect.left) / rect.width - 0.5) * 2;
+    const ny = ((e.clientY - rect.top) / rect.height - 0.5) * 2;
+    const rotY = Math.max(-7, Math.min(7, nx * 7));
+    const rotX = Math.max(-7, Math.min(7, -ny * 7));
+    el.style.transform = `perspective(800px) rotateX(${rotX.toFixed(2)}deg) rotateY(${rotY.toFixed(2)}deg)`;
+  };
+
+  const handleEmblemPointerLeave = () => {
+    const el = emblemRef.current;
+    if (el) {
+      el.style.transform = 'perspective(800px) rotateX(0deg) rotateY(0deg)';
+    }
+  };
+
+  const handleEmblemPing = () => {
+    setRippleKey((k) => k + 1);
+    checkHealth();
+  };
 
   const isElectronApp =
     typeof window !== 'undefined' && Boolean(window.singularityDesktop?.isElectron);
@@ -332,6 +358,7 @@ export const LoginPage: React.FC<LoginPageProps> = ({
       {/* Minimal Top Bar */}
       <header className="relative z-10 w-full max-w-[1180px] mx-auto px-6 sm:px-10 pt-6 pb-2 flex items-center justify-between gap-4">
         <div className="flex items-center gap-2.5 text-xs font-mono tracking-wider">
+          <SingularityLogo variant="symbol" size="xs" />
           <span className="font-semibold text-white">SINGULARITY</span>
           <span className="text-slate-600">&middot;</span>
           <span className="text-slate-400">NEBULAX STUDIO</span>
@@ -360,59 +387,125 @@ export const LoginPage: React.FC<LoginPageProps> = ({
         <div className="w-full grid grid-cols-1 lg:grid-cols-12 gap-10 xl:gap-16 items-center">
           {/* LEFT STAGE (58% / 7 Cols): Orbital Hero & Glass Telemetry Dock */}
           <section className="hidden lg:flex lg:col-span-7 flex-col justify-between gap-10 animate-login-enter">
-            {/* Orbital Centerpiece */}
-            <div className="relative w-64 h-64 flex items-center justify-center">
+            {/* Interactive 3-Layer Orbital Centerpiece */}
+            <button
+              type="button"
+              onClick={handleEmblemPing}
+              onPointerMove={handleEmblemPointerMove}
+              onPointerLeave={handleEmblemPointerLeave}
+              aria-label="Actualizar estado del Core"
+              title="Clic para sondear el Core"
+              className="horizon-emblem-stage group relative w-[280px] h-[280px] flex items-center justify-center rounded-full focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-emerald-400/50 cursor-pointer"
+            >
+              {/* Status-Reactive Core Aura */}
               <div
-                className="absolute inset-4 rounded-full blur-2xl transition-colors duration-300"
+                className="absolute inset-6 rounded-full blur-3xl transition-colors duration-300 pointer-events-none"
                 style={{ backgroundColor: statusTone.glow }}
               />
+
+              {/* Quantum Ping Ripple on Click */}
+              {rippleKey > 0 && (
+                <span
+                  key={rippleKey}
+                  aria-hidden="true"
+                  className="absolute inset-3 rounded-full border border-emerald-400/60 pointer-events-none animate-horizon-ripple"
+                />
+              )}
+
+              {/* 3 Concentric Orbital SVG Layers */}
               <svg
-                viewBox="0 0 240 240"
+                viewBox="0 0 280 280"
                 className="absolute inset-0 w-full h-full pointer-events-none"
                 aria-hidden="true"
               >
-                <circle
-                  cx="120"
-                  cy="120"
-                  r="86"
-                  fill="none"
-                  stroke="rgba(255,255,255,0.06)"
-                  strokeWidth="1"
-                />
-                <circle
-                  cx="120"
-                  cy="120"
-                  r="108"
-                  fill="none"
-                  stroke="rgba(255,255,255,0.04)"
-                  strokeWidth="1"
-                  strokeDasharray="3 6"
-                />
-                <g className="animate-horizon-orbit origin-center" style={{ transformOrigin: '120px 120px' }}>
-                  <circle
-                    cx="120"
-                    cy="120"
-                    r="108"
-                    fill="none"
-                    stroke="url(#horizon-arc-grad)"
-                    strokeWidth="1.5"
-                    strokeLinecap="round"
-                    strokeDasharray="110 570"
-                  />
-                  <circle cx="228" cy="120" r="2.5" fill="#34d399" />
-                </g>
                 <defs>
-                  <linearGradient id="horizon-arc-grad" x1="0%" y1="0%" x2="100%" y2="100%">
-                    <stop offset="0%" stopColor="#34d399" stopOpacity="0.9" />
+                  <linearGradient id="horizon-arc-outer" x1="0%" y1="0%" x2="100%" y2="100%">
+                    <stop offset="0%" stopColor="#34d399" stopOpacity="0.95" />
                     <stop offset="100%" stopColor="#06b6d4" stopOpacity="0" />
                   </linearGradient>
+                  <linearGradient id="horizon-arc-mid" x1="0%" y1="0%" x2="100%" y2="100%">
+                    <stop offset="0%" stopColor="#22d3ee" stopOpacity="0.85" />
+                    <stop offset="100%" stopColor="#a855f7" stopOpacity="0" />
+                  </linearGradient>
                 </defs>
+
+                {/* Layer 3 (Inner Containment Halo r=92) */}
+                <circle
+                  cx="140"
+                  cy="140"
+                  r="92"
+                  fill="none"
+                  stroke="rgba(255,255,255,0.07)"
+                  strokeWidth="1"
+                />
+
+                {/* Layer 2 (Middle Counter-Rotating Energy Arc r=112) */}
+                <g className="animate-horizon-orbit-reverse" style={{ transformOrigin: '140px 140px' }}>
+                  <circle
+                    cx="140"
+                    cy="140"
+                    r="112"
+                    fill="none"
+                    stroke="rgba(255,255,255,0.05)"
+                    strokeWidth="1"
+                  />
+                  <circle
+                    cx="140"
+                    cy="140"
+                    r="112"
+                    fill="none"
+                    stroke="url(#horizon-arc-mid)"
+                    strokeWidth="1.75"
+                    strokeLinecap="round"
+                    strokeDasharray="85 619"
+                  />
+                  <circle cx="252" cy="140" r="2.2" fill="#22d3ee" />
+                </g>
+
+                {/* Layer 1 (Outer Calibrated Degree Ring r=132) */}
+                <g className="animate-horizon-orbit" style={{ transformOrigin: '140px 140px' }}>
+                  <circle
+                    cx="140"
+                    cy="140"
+                    r="132"
+                    fill="none"
+                    stroke="rgba(255,255,255,0.045)"
+                    strokeWidth="1"
+                    strokeDasharray="3 7"
+                  />
+                  <g stroke="rgba(148,163,184,0.35)" strokeWidth="1.2" strokeLinecap="round">
+                    <line x1="140" y1="4" x2="140" y2="11" />
+                    <line x1="276" y1="140" x2="269" y2="140" />
+                    <line x1="140" y1="276" x2="140" y2="269" />
+                    <line x1="4" y1="140" x2="11" y2="140" />
+                  </g>
+                  <circle
+                    cx="140"
+                    cy="140"
+                    r="132"
+                    fill="none"
+                    stroke="url(#horizon-arc-outer)"
+                    strokeWidth="1.5"
+                    strokeLinecap="round"
+                    strokeDasharray="120 710"
+                  />
+                  <circle cx="272" cy="140" r="2.5" fill="#34d399" />
+                </g>
               </svg>
 
-              <div className="relative scale-[1.55] flex items-center justify-center">
-                <SingularityLogo variant="symbol" size="xl" animated />
+              {/* Native 164px Crisp Hero Vector with Subtle 3D Tilt */}
+              <div
+                ref={emblemRef}
+                className="relative flex items-center justify-center transition-transform duration-200 ease-out will-change-transform"
+              >
+                <SingularityLogo variant="symbol" size="hero" animated />
               </div>
-            </div>
+
+              {/* Subtle Hover Telemetry Hint */}
+              <span className="pointer-events-none absolute -bottom-3 px-2.5 py-0.5 rounded-full bg-white/[0.04] border border-white/[0.08] text-[10px] font-mono text-slate-400 opacity-0 translate-y-1 group-hover:opacity-100 group-hover:translate-y-0 transition-[opacity,transform] duration-150 ease-out">
+                Clic para sondear el Core
+              </span>
+            </button>
 
             {/* Editorial Display Headline + Glass Telemetry Dock */}
             <div className="space-y-6">

@@ -198,22 +198,55 @@
 
   /* --- APPLIED SELECTORS --- */
 
-  /* Assembly & Stagger */
+  @keyframes sg-core-ignite {
+    from {
+      opacity: 0;
+      transform: scale(0.9);
+    }
+    to {
+      opacity: 1;
+      transform: scale(1);
+    }
+  }
+
+  @keyframes sg-layer-fade {
+    from {
+      opacity: 0;
+    }
+    to {
+      opacity: 1;
+    }
+  }
+
+  /* Choreographed 4-Stage Reveal (settles cleanly into idle loop) */
+  .singularity-logo-animated .sg-anim-core-reveal {
+    transform-origin: 256px 256px;
+    animation: sg-core-ignite 360ms cubic-bezier(0.23, 1, 0.32, 1) both;
+  }
+
   .singularity-logo-animated .sg-anim-hull .sg-anim-plate {
     transform-origin: 256px 256px;
-    animation: sg-plate-assemble 0.65s cubic-bezier(0.18, 0.89, 0.32, 1.28) backwards;
+    animation: sg-plate-assemble 480ms cubic-bezier(0.23, 1, 0.32, 1) backwards;
   }
-  .singularity-logo-animated .sg-anim-plate-1 { animation-delay: 0.04s; }
-  .singularity-logo-animated .sg-anim-plate-2 { animation-delay: 0.10s; }
-  .singularity-logo-animated .sg-anim-plate-3 { animation-delay: 0.16s; }
-  .singularity-logo-animated .sg-anim-plate-4 { animation-delay: 0.22s; }
-  .singularity-logo-animated .sg-anim-plate-5 { animation-delay: 0.28s; }
-  .singularity-logo-animated .sg-anim-plate-6 { animation-delay: 0.34s; }
+  .singularity-logo-animated .sg-anim-plate-1 { animation-delay: 120ms; }
+  .singularity-logo-animated .sg-anim-plate-2 { animation-delay: 165ms; }
+  .singularity-logo-animated .sg-anim-plate-3 { animation-delay: 210ms; }
+  .singularity-logo-animated .sg-anim-plate-4 { animation-delay: 255ms; }
+  .singularity-logo-animated .sg-anim-plate-5 { animation-delay: 300ms; }
+  .singularity-logo-animated .sg-anim-plate-6 { animation-delay: 345ms; }
+
+  .singularity-logo-animated .sg-anim-minerals-reveal {
+    animation: sg-layer-fade 420ms cubic-bezier(0.23, 1, 0.32, 1) 380ms both;
+  }
+
+  .singularity-logo-animated .sg-anim-gyro-reveal {
+    animation: sg-layer-fade 500ms cubic-bezier(0.23, 1, 0.32, 1) 460ms both;
+  }
 
   /* Voxel Core Breathing */
   .singularity-logo-animated .sg-anim-voxel-core {
     transform-origin: 256px 256px;
-    animation: sg-voxel-breathe 4.2s ease-in-out infinite;
+    animation: sg-voxel-breathe 4.8s ease-in-out 360ms infinite;
   }
 
   /* Continuous Gyroscopic Particle Accelerators */
@@ -273,14 +306,19 @@
     animation: sg-thermal-exhaust 3.0s ease-in-out infinite;
   }
 
-  /* Interactive Quantum Surge on Badge Hover */
+  /* Interactive Quantum Surge on Badge / Horizon Stage Hover */
   .group:hover .singularity-logo-animated .sg-anim-gyro-1,
-  div:hover > .singularity-logo-animated .sg-anim-gyro-1 {
-    animation-duration: 1.2s;
+  div:hover > .singularity-logo-animated .sg-anim-gyro-1,
+  .horizon-emblem-stage:hover .singularity-logo-animated .sg-anim-gyro-1 {
+    animation-duration: 1.6s;
+  }
+  .horizon-emblem-stage:hover .singularity-logo-animated .sg-anim-gyro-2 {
+    animation-duration: 2.1s;
   }
   .group:hover .singularity-logo-animated .sg-anim-star-flare,
-  div:hover > .singularity-logo-animated .sg-anim-star-flare {
-    animation-duration: 5s;
+  div:hover > .singularity-logo-animated .sg-anim-star-flare,
+  .horizon-emblem-stage:hover .singularity-logo-animated .sg-anim-star-flare {
+    animation-duration: 7s;
   }
 
   .bg-horizon-dots {
@@ -357,8 +395,27 @@
     animation: login-shake 220ms cubic-bezier(0.23, 1, 0.32, 1);
   }
 
+  @keyframes horizon-ripple {
+    0% {
+      transform: scale(0.55);
+      opacity: 0.55;
+    }
+    100% {
+      transform: scale(1.22);
+      opacity: 0;
+    }
+  }
+
   .animate-horizon-orbit {
-    animation: horizon-orbit-spin 28s linear infinite;
+    animation: horizon-orbit-spin 34s linear infinite;
+  }
+
+  .animate-horizon-orbit-reverse {
+    animation: horizon-orbit-spin 19s linear infinite reverse;
+  }
+
+  .animate-horizon-ripple {
+    animation: horizon-ripple 650ms cubic-bezier(0.23, 1, 0.32, 1) forwards;
   }
 
   /* Reduced Motion Accessibility Guard */
@@ -367,7 +424,9 @@
     .animate-login-enter,
     .animate-login-alert,
     .animate-login-shake,
-    .animate-horizon-orbit {
+    .animate-horizon-orbit,
+    .animate-horizon-orbit-reverse,
+    .animate-horizon-ripple {
       animation: none !important;
       transition: none !important;
       opacity: 1 !important;
