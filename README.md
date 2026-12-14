@@ -8,14 +8,14 @@
 
 [![Version](https://img.shields.io/badge/version-0.1.3--alpha-blueviolet.svg?style=for-the-badge)](https://github.com/DarkNebulaX28/Singularity/releases/tag/v0.1.3-alpha)
 [![Release](https://img.shields.io/github/v/release/DarkNebulaX28/Singularity?include_prereleases&style=for-the-badge&color=8b5cf6&label=Release)](https://github.com/DarkNebulaX28/Singularity/releases/tag/v0.1.3-alpha)
-[![Tests Passing](https://img.shields.io/badge/tests-147%20passing-10b981.svg?style=for-the-badge)](https://github.com/DarkNebulaX28/Singularity)
+[![Tests Passing](https://img.shields.io/badge/tests-152%20passing-10b981.svg?style=for-the-badge)](https://github.com/DarkNebulaX28/Singularity)
 [![Brand](https://img.shields.io/badge/Brand%20Kit-Master%20v2.0-00f0ff.svg?style=for-the-badge)](docs/BRAND_GUIDELINES.md)
 [![TypeScript](https://img.shields.io/badge/TypeScript-5.x-3178c6.svg?style=for-the-badge&logo=typescript&logoColor=white)](https://www.typescriptlang.org/)
 [![Node.js](https://img.shields.io/badge/Node.js-24+-339933.svg?style=for-the-badge&logo=node.js&logoColor=white)](https://nodejs.org/)
 [![Fastify](https://img.shields.io/badge/Fastify-5.x-000000.svg?style=for-the-badge&logo=fastify&logoColor=white)](https://fastify.dev/)
-[![React](https://img.shields.io/badge/React-19-61dafb.svg?style=for-the-badge&logo=react&logoColor=black)](https://react.dev/)
+[![React](https://img.shields.io/badge/React-18-61dafb.svg?style=for-the-badge&logo=react&logoColor=black)](https://react.dev/)
 [![Electron](https://img.shields.io/badge/Electron-34+-47848F.svg?style=for-the-badge&logo=electron&logoColor=white)](https://www.electronjs.org/)
-[![SQLite](https://img.shields.io/badge/SQLite-better--sqlite3-003b57.svg?style=for-the-badge&logo=sqlite&logoColor=white)](https://www.sqlite.org/)
+[![SQLite](https://img.shields.io/badge/SQLite-node%3Asqlite-003b57.svg?style=for-the-badge&logo=sqlite&logoColor=white)](https://nodejs.org/api/sqlite.html)
 [![License](https://img.shields.io/badge/License-MIT-emerald.svg?style=for-the-badge)](LICENSE)
 [![Trailer](https://img.shields.io/badge/🎬%20Watch-Launch%20Trailer-06b6d4.svg?style=for-the-badge)](https://github.com/DarkNebulaX28/Singularity/releases/download/v0.1.0-alpha/singularity-launch.mp4)
 
@@ -39,7 +39,7 @@
 
 <br/>
 
-**[▶️ Reproducir Trailer Oficial en Alta Definición 1080p (MP4 - 5.8 MB)](https://github.com/DarkNebulaX28/Singularity/releases/download/v0.1.0-alpha/singularity-launch.mp4)** &nbsp;|&nbsp; **[📦 Descargar Singularity v0.1.1-alpha (.exe)](https://github.com/DarkNebulaX28/Singularity/releases/tag/v0.1.1-alpha)**
+**[▶️ Reproducir Trailer Oficial en Alta Definición 1080p (MP4 - 5.8 MB)](https://github.com/DarkNebulaX28/Singularity/releases/download/v0.1.0-alpha/singularity-launch.mp4)** &nbsp;|&nbsp; **[📦 Descargar Singularity Releases (.exe)](https://github.com/DarkNebulaX28/Singularity/releases)**
 
 <br/>
 
@@ -58,7 +58,7 @@ Administrar servidores de Minecraft ha estado fragmentado durante años:
 - **Launchers de Cliente (como Prism Launcher)**: Tienen el mejor catálogo del mundo (Modrinth, CurseForge) y resolución automática de dependencias, pero solo funcionan en el cliente de juego local, no en servidores dedicados 24/7.
 
 **Singularity condensa todo ese ecosistema en una única solución de alta ingeniería:**
-1. **Despliegue en 3 Clics**: Crea instancias de Vanilla, Paper, Purpur, Fabric, Forge o NeoForge con detección automática del runtime Java requerido.
+1. **Despliegue en 3 Clics**: Crea instancias de Vanilla, Paper, Purpur, Spigot, Fabric, Quilt (descarga automática de `server.jar`), así como Forge y NeoForge (subida de `.jar` vía SFTP), con detección automática del runtime Java requerido.
 2. **Catálogo Prism Integrado**: Busca e instala Modpacks (`.mrpack`), Mods, Plugins y Datapacks de **Modrinth**, **CurseForge** y **PaperMC** en 1 clic.
 3. **Diagnóstico Inteligente de Crashes**: Analiza automáticamente logs de errores identificando al instante la causa (Java incorrecto, mods incompatibles, mods client-side en servidor) y ofrece solución en 1 clic.
 4. **Desktop Nativo & System Tray**: Minimiza la app al área de notificación de Windows/Linux sin depender de pestañas de navegador.
@@ -152,13 +152,13 @@ flowchart TD
 |---|---|---|---|---|
 | **Runtime** | Motor de Ejecución | Node.js | `v24.15+ LTS` | Soporte nativo para ESM, TypeScript y bajo consumo de recursos. |
 | **Backend** | Framework HTTP / WS | Fastify | `v5.x` | Rendimiento líder en I/O asíncrono y streaming no bloqueante. |
-| **Persistencia** | Base de Datos | SQLite | `better-sqlite3` | Síncrono, embebido, ultrarrápido y libre de administración externa. |
-| **Seguridad** | Cifrado y Sesiones | Argon2 / JWT | `@fastify/jwt` | Autenticación robusta basada en roles (*Admin*, *Operator*, *Viewer*). |
+| **Persistencia** | Base de Datos | SQLite | `node:sqlite` (WAL) | Nativo en Node.js 24, síncrono, embebido y libre de compilación nativa externa. |
+| **Seguridad** | Cifrado y Sesiones | scrypt / JWT | HMAC-SHA256 | Hashing memory-hard y autenticación basada en roles (*Admin*, *Operator*, *Viewer*). |
 | **Remoto** | Servidor SFTP | ssh2 | `v1.x` | Protocolo estándar de la industria para edición remota en IDEs. |
-| **Frontend** | Interfaz Web | React 19 + Vite | `v19.x` | Renderizado ultra reactivo y bundling optimizado. |
+| **Frontend** | Interfaz Web | React 18 + Vite | `v18.x` | Renderizado ultra reactivo y bundling optimizado. |
 | **Desktop** | Shell de Escritorio | Electron | `v34+` | Acceso nativo a System Tray, notificaciones del SO y atajos de sistema. |
 | **Terminal** | Emulador Web ANSI | xterm.js | `v5.x` | Emulación VT100 fiel para consola de servidor y filtros de logs. |
-| **Testing** | Suite de Pruebas | Vitest | `v2.x` | Tests unitarios de dominio rápidos y aislamiento de I/O. |
+| **Testing** | Suite de Pruebas | Vitest | `v3.x` | Tests unitarios de dominio rápidos y aislamiento de I/O. |
 
 ---
 
@@ -172,8 +172,8 @@ flowchart TD
 ### 1. Clonar e Instalar Dependencias
 ```bash
 # Clonar el repositorio
-git clone https://github.com/nebulax-studio/singularity.git
-cd singularity
+git clone https://github.com/DarkNebulaX28/Singularity.git
+cd Singularity
 
 # Instalar dependencias del proyecto
 npm install
@@ -198,7 +198,7 @@ El panel estará disponible de inmediato en:
 ### 🔑 Credenciales Iniciales de Administrador
 Al arrancar por primera vez, Singularity inicializa una cuenta de administrador por defecto:
 * **Usuario:** `admin`
-* **Contraseña:** `admin`
+* **Contraseña:** `singularity`
 
 ---
 
@@ -318,7 +318,7 @@ docker compose up -d --build
 
 ## 🧪 Pruebas y Control de Calidad
 
-Singularity aplica **Test-Driven Development (TDD)** con aislamiento riguroso de I/O y mocks de red. Actualmente cuenta con **134 pruebas unitarias y de integración pasando al 100%** a través de 28 suites en Vitest:
+Singularity aplica **Test-Driven Development (TDD)** con aislamiento riguroso de I/O y mocks de red. Actualmente cuenta con **152 pruebas unitarias y de integración pasando al 100%** a través de 29 suites en Vitest:
 
 ```bash
 # Ejecutar todas las pruebas unitarias

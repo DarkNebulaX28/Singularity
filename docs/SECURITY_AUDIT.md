@@ -67,6 +67,24 @@ Se identificaron **5 vectores de riesgo potencial**, los cuales fueron remediado
 ---
 
 ## 4. Verificación y Calidad de Código
-* **Suite de Pruebas Automatizadas:** 28 suites de pruebas ejecutadas, **134/134 tests pasando** exitosamente.
+* **Suite de Pruebas Automatizadas:** 29 suites de pruebas ejecutadas, **152/152 tests pasando** exitosamente.
 * **Chequeo de Tipos y Linter:** `tsc --noEmit` completado con 0 errores.
 * **Compilación de Producción:** Servidor Fastify + Panel Web Vite compilados al 100%.
+
+---
+
+## 5. Segunda Ronda de Auditoría & Endurecimiento (14 de Diciembre, 2026)
+
+| ID | Severidad | Superficie | Vulnerabilidad / Vector | Estado |
+| :--- | :--- | :--- | :--- | :--- |
+| **SEC-06** | **Alto** | Desktop & UI | Exposición de IP de infraestructura hardcodeada (`157.137.223.54`) | ✅ Remediado |
+| **SEC-07** | **Alto** | Infraestructura (`docker-compose.yml`, `.env.example`) | Secreto JWT y credenciales fijas + desalineación de `.env` | ✅ Remediado |
+| **SEC-08** | **Alto** | Web & API (Fastify CORS) | CORS permisivo (`origin: true, credentials: true`) | ✅ Remediado |
+| **SEC-09** | **Alto** | SFTP (`ssh2`) | DoS por `Buffer.alloc(length)` sin cota + falta de verificación symlink | ✅ Remediado |
+| **SEC-10** | **Alto** | Content Catalog | Bypass de SSRF por redirecciones HTTP 302/IPv6 y falta de verificación SHA-1/SHA-512 | ✅ Remediado |
+| **SEC-11** | **Alto** | File Manager / Backups / Zip Extractor | Zip-Slip/Tar-Slip, symlinks y Zip-Bomb sin límite | ✅ Remediado |
+| **SEC-12** | **Medio** | API HTTP (`server-routes.ts`) | Apertura remota de IDE y ejecución de `javaPath` arbitrario por `OPERATOR` | ✅ Remediado |
+| **SEC-14** | **Medio** | Docker (`Dockerfile`) | Contenedor ejecutándose como `root` con permisos `777` | ✅ Remediado |
+| **SEC-15** | **Medio** | API HTTP (`auth-routes.ts`, `scheduler-routes.ts`) | Ausencia de validación Zod y crecimiento sin límite de `loginAttempts` | ✅ Remediado |
+| **SEC-16** | **Bajo** | WebSockets & Descargas | Falta de validación `Origin` CSWSH y sanitización de `Content-Disposition` | ✅ Remediado |
+| **SEC-17** | **Bajo** | JWT & Electron | Validación estricta `alg === 'HS256'`, `sandbox: true` y `will-navigate` dinámico | ✅ Remediado |

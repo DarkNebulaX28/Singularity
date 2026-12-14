@@ -38,4 +38,4 @@ Construir **Singularity** como un **Monolito Modular** en **TypeScript** bajo **
 ## Consecuencias
 - Un solo lenguaje (TypeScript) en todo el stack.
 - Facilidad para compilar o ejecutar directamente en Node.js v24.15 ya presente en el sistema.
-- El dominio no depende de Fastify ni de React; puede agregarse una interfaz CLI (`agy` / `pism-cli`) sin modificar una sola línea de lógica de negocio.
+- El dominio no depende de Fastify ni de React; puede agregarse una interfaz CLI (`agy` / `singularity-cli`) sin modificar una sola línea de lógica de negocio.
