@@ -8,6 +8,7 @@ import { Dashboard } from './pages/Dashboard.js';
 import { LoginPage } from './pages/LoginPage.js';
 import { UserProfileModal } from './components/UserProfileModal.js';
 import { ConnectionSwitcherModal } from './components/ConnectionSwitcherModal.js';
+import { SingularityLogo } from './components/SingularityLogo.js';
 import type { ServerInstanceData } from './components/ServerCard.js';
 
 const ServerDetailPage = lazy(() => import('./pages/ServerDetailPage.js').then((m) => ({ default: m.ServerDetailPage })));
@@ -16,7 +17,6 @@ const UsersManagementPage = lazy(() => import('./pages/UsersManagementPage.js').
 const JavaManagerPage = lazy(() => import('./pages/JavaManagerPage.js').then((m) => ({ default: m.JavaManagerPage })));
 const SettingsPage = lazy(() => import('./pages/SettingsPage.js').then((m) => ({ default: m.SettingsPage })));
 import {
-  Orbit,
   Terminal,
   AlertTriangle,
   CheckCircle2,
@@ -60,10 +60,10 @@ export const App: React.FC = () => {
 
   if (isLoading) {
     return (
-      <div className="h-screen w-screen flex flex-col items-center justify-center bg-nebula-950 text-slate-400 gap-3 select-none">
-        <Orbit className="w-8 h-8 text-nebula-accent animate-spin" />
-        <span className="text-xs font-mono tracking-widest text-slate-500 uppercase">
-          Cargando Singularity...
+      <div className="h-screen w-screen flex flex-col items-center justify-center bg-[#04060a] text-slate-400 gap-4 select-none">
+        <SingularityLogo variant="badge" size="lg" animated />
+        <span className="text-[11px] font-mono tracking-[0.2em] text-slate-500 uppercase">
+          Iniciando Singularity
         </span>
       </div>
     );
