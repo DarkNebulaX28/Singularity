@@ -13,6 +13,7 @@ import fastifyStatic from '@fastify/static';
 import fastifyMultipart from '@fastify/multipart';
 import { DbClient } from '../../auth-identity/database/db-client.js';
 import { SqliteUserRepository } from '../../auth-identity/repositories/sqlite-user-repository.js';
+import { AuditLogRepository } from '../../auth-identity/repositories/audit-log-repository.js';
 import { AuthService } from '../../auth-identity/services/auth-service.js';
 import { ServerLifecycleService } from '../../servers/services/server-lifecycle.js';
 import { ProcessRunner } from '../../process-supervisor/services/process-runner.js';
@@ -109,6 +110,8 @@ export async function buildServer(options: ServerOptions = {}): Promise<FastifyI
   const db = DbClient.getDatabase(options.dbPath);
   const userRepo = new SqliteUserRepository(db);
   userRepo.initSchema();
+  const auditRepo = new AuditLogRepository(db);
+  auditRepo.initSchema();
 
   let jwtSecret = options.jwtSecret || process.env['SINGULARITY_JWT_SECRET'];
   if (!jwtSecret) {
@@ -149,7 +152,7 @@ export async function buildServer(options: ServerOptions = {}): Promise<FastifyI
   const contentInstaller = new ContentInstallerService(serversDir, curseforgeProvider);
 
   // Register REST API Routes
-  await fastify.register(authRoutes, { prefix: '/api/auth', authService });
+  await fastify.register(authRoutes, { prefix: '/api/auth', authService, auditRepo });
   const backupService = new BackupService(serverLifecycle, processRunner);
   const fileManagerService = new FileManagerService(serverLifecycle);
 
@@ -187,7 +190,8 @@ export async function buildServer(options: ServerOptions = {}): Promise<FastifyI
     processRunner,
     authService,
     backupService,
-    fileManagerService
+    fileManagerService,
+    auditRepo
   });
   const dataJavaDir = options.dataJavaDir || process.env['SINGULARITY_DATA_JAVA_DIR'] || path.join(process.cwd(), 'data', 'java');
   await fastify.register(catalogRoutes, { prefix: '/api/catalog', providers, installer: contentInstaller, authService, serverLifecycle });

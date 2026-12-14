@@ -8,6 +8,7 @@ import { z } from 'zod';
 import type { ServerLifecycleService } from '../../../servers/services/server-lifecycle.js';
 import type { ProcessRunner } from '../../../process-supervisor/services/process-runner.js';
 import type { AuthService } from '../../../auth-identity/services/auth-service.js';
+import type { AuditLogRepository } from '../../../auth-identity/repositories/audit-log-repository.js';
 import { createAuthHook, requireRole } from '../middleware/auth-hook.js';
 import type { CreateServerInstanceOptions, ServerInstance } from '../../../servers/models/server-instance.js';
 import type { PropertyValue } from '../../../servers/models/server-properties.js';
@@ -30,10 +31,11 @@ export interface ServerRoutesOptions {
   authService: AuthService;
   backupService?: BackupService;
   fileManagerService?: FileManagerService;
+  auditRepo?: AuditLogRepository;
 }
 
 export const serverRoutes: FastifyPluginAsync<ServerRoutesOptions> = async (fastify, opts) => {
-  const { serverLifecycle, processRunner, authService } = opts;
+  const { serverLifecycle, processRunner, authService, auditRepo } = opts;
   const backupService = opts.backupService ?? new BackupService(serverLifecycle, processRunner);
   const fileManagerService = opts.fileManagerService ?? new FileManagerService(serverLifecycle);
   const authenticate = createAuthHook(authService);
@@ -178,6 +180,15 @@ export const serverRoutes: FastifyPluginAsync<ServerRoutesOptions> = async (fast
         }
       }
       const created = await serverLifecycle.createInstance(request.body);
+      auditRepo?.record({
+        actorId: request.user?.userId || 'system',
+        actorUsername: request.user?.username || 'system',
+        action: 'SERVER_CREATE',
+        targetType: 'server',
+        targetId: created.id,
+        details: `${created.name} (${created.loader} ${created.gameVersion})`,
+        ip: request.ip
+      });
       return reply.status(201).send(created);
     } catch (err: unknown) {
       const message = err instanceof Error ? err.message : 'Error al crear instancia';
@@ -224,6 +235,15 @@ export const serverRoutes: FastifyPluginAsync<ServerRoutesOptions> = async (fast
     }
 
     await serverLifecycle.deleteInstance(instance.id);
+    auditRepo?.record({
+      actorId: request.user?.userId || 'system',
+      actorUsername: request.user?.username || 'system',
+      action: 'SERVER_DELETE',
+      targetType: 'server',
+      targetId: instance.id,
+      details: instance.name,
+      ip: request.ip
+    });
     return reply.status(200).send({ message: `Servidor '${instance.name}' eliminado correctamente` });
   });
 
@@ -557,6 +577,15 @@ export const serverRoutes: FastifyPluginAsync<ServerRoutesOptions> = async (fast
   }>('/:id/backups/:backupId/restore', { preHandler: [requireRole(['ADMIN'])] }, async (request, reply) => {
     try {
       await backupService.restoreBackup(request.params.id, request.params.backupId);
+      auditRepo?.record({
+        actorId: request.user?.userId || 'system',
+        actorUsername: request.user?.username || 'system',
+        action: 'BACKUP_RESTORE',
+        targetType: 'backup',
+        targetId: request.params.backupId,
+        details: request.params.id,
+        ip: request.ip
+      });
       return reply.status(200).send({ message: 'Backup restaurado exitosamente' });
     } catch (err: unknown) {
       const message = err instanceof Error ? err.message : 'Error al restaurar backup';

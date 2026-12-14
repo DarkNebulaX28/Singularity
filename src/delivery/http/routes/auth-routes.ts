@@ -1,6 +1,7 @@
 import type { FastifyPluginAsync } from 'fastify';
 import { z } from 'zod';
 import type { AuthService } from '../../../auth-identity/services/auth-service.js';
+import type { AuditLogRepository } from '../../../auth-identity/repositories/audit-log-repository.js';
 import { createAuthHook, requireRole } from '../middleware/auth-hook.js';
 import type {
   CreateUserRequest,
@@ -10,6 +11,7 @@ import type {
 
 export interface AuthRoutesOptions {
   authService: AuthService;
+  auditRepo?: AuditLogRepository;
 }
 
 interface LoginAttemptRecord {
@@ -73,7 +75,7 @@ function pruneExpiredLoginAttempts(map: Map<string, LoginAttemptRecord>, now: nu
 }
 
 export const authRoutes: FastifyPluginAsync<AuthRoutesOptions> = async (fastify, opts) => {
-  const { authService } = opts;
+  const { authService, auditRepo } = opts;
   const authenticate = createAuthHook(authService);
   const loginAttempts = new Map<string, LoginAttemptRecord>();
 
@@ -103,6 +105,13 @@ export const authRoutes: FastifyPluginAsync<AuthRoutesOptions> = async (fastify,
     try {
       const result = await authService.login(username, password);
       loginAttempts.delete(rateKey);
+      auditRepo?.record({
+        actorId: result.user.id,
+        actorUsername: result.user.username,
+        action: 'AUTH_LOGIN',
+        targetType: 'auth',
+        ip: clientIp
+      });
       return reply.status(200).send(result);
     } catch (err: unknown) {
       const current = loginAttempts.get(rateKey);
@@ -181,6 +190,14 @@ export const authRoutes: FastifyPluginAsync<AuthRoutesOptions> = async (fastify,
 
     try {
       await authService.changePassword(userId, currentPassword, newPassword);
+      auditRepo?.record({
+        actorId: request.user?.userId || userId,
+        actorUsername: request.user?.username || 'unknown',
+        action: 'AUTH_CHANGE_PASSWORD',
+        targetType: 'user',
+        targetId: userId,
+        ip: request.ip
+      });
       return reply.status(200).send({ message: 'Contraseña actualizada exitosamente' });
     } catch (err: unknown) {
       const message = err instanceof Error ? err.message : 'Error al cambiar contraseña';
@@ -211,6 +228,15 @@ export const authRoutes: FastifyPluginAsync<AuthRoutesOptions> = async (fastify,
       }
       try {
         const created = await authService.createUser(parsed.data);
+        auditRepo?.record({
+          actorId: request.user?.userId || 'system',
+          actorUsername: request.user?.username || 'system',
+          action: 'USER_CREATE',
+          targetType: 'user',
+          targetId: created.id,
+          details: `${created.username} (${created.role})`,
+          ip: request.ip
+        });
         return reply.status(201).send(created);
       } catch (err: unknown) {
         const message = err instanceof Error ? err.message : 'Error al crear usuario';
@@ -259,11 +285,32 @@ export const authRoutes: FastifyPluginAsync<AuthRoutesOptions> = async (fastify,
 
       try {
         await authService.deleteUser(request.user.userId, request.params.id);
+        auditRepo?.record({
+          actorId: request.user.userId,
+          actorUsername: request.user.username,
+          action: 'USER_DELETE',
+          targetType: 'user',
+          targetId: request.params.id,
+          ip: request.ip
+        });
         return reply.status(200).send({ success: true, message: 'Usuario eliminado exitosamente' });
       } catch (err: unknown) {
         const message = err instanceof Error ? err.message : 'Error al eliminar usuario';
         return reply.status(400).send({ error: message });
       }
+    }
+  );
+
+  // Protected (ADMIN only): Read audit logs
+  fastify.get<{
+    Querystring: { limit?: string };
+  }>(
+    '/audit-logs',
+    { preHandler: [authenticate, requireRole(['ADMIN'])] },
+    async (request, reply) => {
+      const limit = request.query.limit ? parseInt(request.query.limit, 10) : 100;
+      const logs = auditRepo ? auditRepo.list(Number.isFinite(limit) ? limit : 100) : [];
+      return reply.status(200).send(logs);
     }
   );
 };
