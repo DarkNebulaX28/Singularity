@@ -162,11 +162,12 @@ export const CatalogExplorer: React.FC<CatalogExplorerProps> = ({
           }
         }
 
-        const data = await api.get<CatalogItemData[]>(
+        const data = await api.get<{ items?: CatalogItemData[]; totalHits?: number } | CatalogItemData[]>(
           `/catalog/search?${params.toString()}`
         );
 
-        setResults(Array.isArray(data) ? data : []);
+        const list = Array.isArray(data) ? data : Array.isArray(data?.items) ? data.items : [];
+        setResults(list);
       } catch (err: any) {
         setError(err?.message || 'Error al buscar en el catálogo remoto.');
         setResults([]);
